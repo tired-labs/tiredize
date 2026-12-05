@@ -100,13 +100,22 @@ class Section:
 
         code_block_safe = CodeBlock.sanitize(string)
 
+        # A reference definition's URL is not prose: GitHub consumes
+        # the whole line as a definition and renders none of it, so
+        # autolink matching inside one is a GFM parity defect
+        # (issue #49). Blank reference definitions before the autolink
+        # extractors run; the definitions themselves are still
+        # extracted below, so the links rule keeps checking their
+        # URLs.
+        reference_definition_safe = ReferenceDefinition.sanitize(string)
+
         section = Section(
             autolinks=Autolink.extract(
-                text=string,
+                text=reference_definition_safe,
                 base_offset=base_offset
             ),
             autolinks_extended=ExtendedAutolink.extract(
-                text=string,
+                text=reference_definition_safe,
                 base_offset=base_offset
             ),
             code_block=CodeBlock.extract(
