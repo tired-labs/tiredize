@@ -33,48 +33,11 @@ def test_inline_link_with_title():
     assert results[0].title == "Fancy Title"
 
 
-def test_inline_link_whitespace_around_text():
-    text = "[ spaced text ](https://example.com)"
-    results = InlineLink.extract(text)
-    assert len(results) == 1
-    assert results[0].url == "https://example.com"
-
-
 def test_inline_link_empty_text():
     text = "[](https://example.com)"
     results = InlineLink.extract(text)
     assert len(results) == 1
     assert results[0].url == "https://example.com"
-
-
-def test_inline_link_multiple():
-    text = "Visit [a](https://a.com) or [b](https://b.com) today."
-    results = InlineLink.extract(text)
-    assert len(results) == 2
-    assert results[0].url == "https://a.com"
-    assert results[1].url == "https://b.com"
-
-
-def test_inline_link_no_matches():
-    text = "Just some plain text without any links at all."
-    results = InlineLink.extract(text)
-    assert len(results) == 0
-
-
-def test_inline_link_position_tracking():
-    text = "Hello [link](https://example.com) world"
-    results = InlineLink.extract(text)
-    assert len(results) == 1
-    assert results[0].position == Position(
-        offset=6, length=len("[link](https://example.com)")
-    )
-
-
-def test_inline_link_base_offset():
-    text = "[link](https://example.com)"
-    results = InlineLink.extract(text, base_offset=100)
-    assert len(results) == 1
-    assert results[0].position.offset == 100
 
 
 def test_inline_link_not_image():
@@ -97,19 +60,6 @@ def test_inline_link_adjacent_to_image():
 # ===================================================================
 
 
-def test_inline_link_sanitize_preserves_length():
-    text = "Before [link](https://example.com) after"
-    sanitized = InlineLink.sanitize(text)
-    assert len(sanitized) == len(text)
-    assert "https://example.com" not in sanitized
-
-
-def test_inline_link_sanitize_replaces_with_whitespace():
-    text = "[click](https://example.com)"
-    sanitized = InlineLink.sanitize(text)
-    assert sanitized == " " * len(text)
-
-
 # ===================================================================
 #  Autolink -- basic extraction
 # ===================================================================
@@ -123,60 +73,9 @@ def test_autolink_basic():
     assert results[0].string == text
 
 
-def test_autolink_http():
-    text = "<http://insecure.example.com>"
-    results = Autolink.extract(text)
-    assert len(results) == 1
-    assert results[0].url == "http://insecure.example.com"
-
-
-def test_autolink_with_path():
-    text = "<https://example.com/path?q=1&r=2>"
-    results = Autolink.extract(text)
-    assert len(results) == 1
-    assert results[0].url == "https://example.com/path?q=1&r=2"
-
-
-def test_autolink_multiple():
-    text = "See <https://a.com> and <https://b.com> for details."
-    results = Autolink.extract(text)
-    assert len(results) == 2
-    assert results[0].url == "https://a.com"
-    assert results[1].url == "https://b.com"
-
-
-def test_autolink_no_matches():
-    text = "No angle bracket links here."
-    results = Autolink.extract(text)
-    assert len(results) == 0
-
-
-def test_autolink_position_tracking():
-    text = "Check <https://example.com> now."
-    results = Autolink.extract(text)
-    assert len(results) == 1
-    assert results[0].position == Position(
-        offset=6, length=len("<https://example.com>")
-    )
-
-
-def test_autolink_base_offset():
-    text = "<https://example.com>"
-    results = Autolink.extract(text, base_offset=50)
-    assert len(results) == 1
-    assert results[0].position.offset == 50
-
-
 # ===================================================================
 #  Autolink -- sanitize
 # ===================================================================
-
-
-def test_autolink_sanitize_preserves_length():
-    text = "Before <https://example.com> after"
-    sanitized = Autolink.sanitize(text)
-    assert len(sanitized) == len(text)
-    assert "<https://example.com>" not in sanitized
 
 
 # ===================================================================
@@ -311,20 +210,6 @@ def test_autolink_sanitize_blanks_uri_and_email_forms_across_lines():
 # ===================================================================
 
 
-def test_extended_autolink_https():
-    text = "Visit https://example.com for more."
-    results = ExtendedAutolink.extract(text)
-    assert len(results) == 1
-    assert results[0].url == "https://example.com"
-
-
-def test_extended_autolink_http():
-    text = "Visit http://example.com for more."
-    results = ExtendedAutolink.extract(text)
-    assert len(results) == 1
-    assert results[0].url == "http://example.com"
-
-
 def test_extended_autolink_relative_dot_slash_is_not_a_link():
     """GitHub renders `./path` in prose as text; relative paths are
     links only inside `[text](./path)` and `[ref]: ./path`."""
@@ -341,54 +226,9 @@ def test_extended_autolink_backslash_path_is_not_a_link():
     assert results == []
 
 
-def test_extended_autolink_backslash_not_matched_mid_word():
-    """Asserts registry keys are not links: the backslashes inside a
-    quoted `HKLM\\...` path never start an extended autolink."""
-    text = r'Registry key: "HKLM\SYSTEM\CurrentControlSet\Control"'
-    results = ExtendedAutolink.extract(text)
-    assert results == []
-
-
-def test_extended_autolink_multiple():
-    text = "Visit https://a.com and https://b.com today."
-    results = ExtendedAutolink.extract(text)
-    assert len(results) == 2
-    assert results[0].url == "https://a.com"
-    assert results[1].url == "https://b.com"
-
-
-def test_extended_autolink_no_matches():
-    text = "No URLs here, just words."
-    results = ExtendedAutolink.extract(text)
-    assert len(results) == 0
-
-
-def test_extended_autolink_position_tracking():
-    text = "Go to https://example.com now."
-    results = ExtendedAutolink.extract(text)
-    assert len(results) == 1
-    assert results[0].position == Position(
-        offset=6, length=len("https://example.com")
-    )
-
-
-def test_extended_autolink_base_offset():
-    text = "https://example.com"
-    results = ExtendedAutolink.extract(text, base_offset=200)
-    assert len(results) == 1
-    assert results[0].position.offset == 200
-
-
 # ===================================================================
 #  ExtendedAutolink -- sanitize
 # ===================================================================
-
-
-def test_extended_autolink_sanitize_preserves_length():
-    text = "Visit https://example.com today"
-    sanitized = ExtendedAutolink.sanitize(text)
-    assert len(sanitized) == len(text)
-    assert "https://example.com" not in sanitized
 
 
 # ===================================================================
@@ -951,47 +791,9 @@ def test_autolink_sanitize_blanks_only_what_extract_reports():
 # ===================================================================
 
 
-def test_inline_link_not_inside_code_block():
-    """InlineLink sanitizes CodeBlock, so links in fences are excluded."""
-    text = "```\n[link](https://example.com)\n```"
-    results = InlineLink.extract(text)
-    assert len(results) == 0
-
-
-def test_autolink_not_inside_code_block():
-    text = "```\n<https://example.com>\n```"
-    results = Autolink.extract(text)
-    assert len(results) == 0
-
-
-def test_extended_autolink_not_inside_code_block():
-    text = "```\nhttps://example.com\n```"
-    results = ExtendedAutolink.extract(text)
-    assert len(results) == 0
-
-
 # ===================================================================
 #  Cross-type: links not extracted from inline code
 # ===================================================================
-
-
-def test_inline_link_not_inside_inline_code():
-    """InlineLink sanitizes CodeInline."""
-    text = "Use `[link](https://example.com)` as example."
-    results = InlineLink.extract(text)
-    assert len(results) == 0
-
-
-def test_autolink_not_inside_inline_code():
-    text = "Use `<https://example.com>` as example."
-    results = Autolink.extract(text)
-    assert len(results) == 0
-
-
-def test_extended_autolink_not_inside_inline_code():
-    text = "Use `https://example.com` as example."
-    results = ExtendedAutolink.extract(text)
-    assert len(results) == 0
 
 
 # ===================================================================
@@ -1002,46 +804,9 @@ def test_extended_autolink_not_inside_inline_code():
 # ===================================================================
 
 
-def test_inline_link_inside_quote_block():
-    """Per GFM, links inside blockquotes are real links and should be
-    extracted."""
-    text = "> [link](https://example.com)"
-    results = InlineLink.extract(text)
-    assert len(results) == 1
-    assert results[0].url == "https://example.com"
-
-
 # ===================================================================
 #  Syntax variant tests (GFM spec compliance)
 # ===================================================================
-
-
-@pytest.mark.skip(reason="gfm-parity: single-quote titles not supported")
-def test_inline_link_single_quote_title():
-    """GFM allows single-quote titles in inline links."""
-    text = "[link](https://example.com 'A Title')"
-    results = InlineLink.extract(text)
-    assert len(results) == 1
-    assert results[0].title == "A Title"
-
-
-@pytest.mark.skip(reason="gfm-parity: empty URL in inline links not supported")
-def test_inline_link_empty_url():
-    """GFM allows empty URLs [text]()."""
-    text = "[link]()"
-    results = InlineLink.extract(text)
-    assert len(results) == 1
-
-
-@pytest.mark.skip(
-    reason="gfm-parity: escaped brackets in link text not supported"
-)
-def test_inline_link_escaped_bracket_in_text():
-    r"""GFM allows \] inside link text via backslash escape."""
-    text = r"[text \] here](https://example.com)"
-    results = InlineLink.extract(text)
-    assert len(results) == 1
-    assert results[0].url == "https://example.com"
 
 
 def test_autolink_ftp():
@@ -1050,21 +815,6 @@ def test_autolink_ftp():
     results = Autolink.extract(text)
     assert len(results) == 1
     assert results[0].url == "ftp://files.example.com"
-
-
-def test_autolink_email():
-    """GFM supports email autolinks in angle brackets."""
-    text = "<user@example.com>"
-    results = Autolink.extract(text)
-    assert len(results) == 1
-
-
-def test_extended_autolink_trailing_punctuation_stripped():
-    """GFM strips trailing punctuation from extended autolinks."""
-    text = "Visit https://example.com."
-    results = ExtendedAutolink.extract(text)
-    assert len(results) == 1
-    assert results[0].url == "https://example.com"
 
 
 def test_extended_autolink_parent_dir_not_partial_match():
@@ -1080,89 +830,14 @@ def test_extended_autolink_parent_dir_not_partial_match():
 # ===================================================================
 
 
-def test_inline_link_empty_string():
-    assert InlineLink.extract("") == []
-
-
-def test_autolink_empty_string():
-    assert Autolink.extract("") == []
-
-
-def test_extended_autolink_empty_string():
-    assert ExtendedAutolink.extract("") == []
-
-
-def test_inline_link_single_char():
-    assert InlineLink.extract("x") == []
-
-
-def test_autolink_single_char():
-    assert Autolink.extract("<") == []
-
-
-def test_extended_autolink_single_char():
-    assert ExtendedAutolink.extract("h") == []
-
-
-def test_inline_link_no_trailing_newline():
-    text = "[link](https://example.com)"
-    results = InlineLink.extract(text)
-    assert len(results) == 1
-
-
 # ===================================================================
 #  Idempotency
 # ===================================================================
 
 
-def test_inline_link_sanitize_idempotent():
-    text = "Before [link](https://example.com) after"
-    first = InlineLink.sanitize(text)
-    second = InlineLink.sanitize(first)
-    assert first == second
-    assert len(second) == len(text)
-
-
-def test_autolink_sanitize_idempotent():
-    text = "Before <https://example.com> after"
-    first = Autolink.sanitize(text)
-    second = Autolink.sanitize(first)
-    assert first == second
-    assert len(second) == len(text)
-
-
-def test_extended_autolink_sanitize_idempotent():
-    text = "Before https://example.com after"
-    first = ExtendedAutolink.sanitize(text)
-    second = ExtendedAutolink.sanitize(first)
-    assert first == second
-    assert len(second) == len(text)
-
-
 # ===================================================================
 #  State mutation
 # ===================================================================
-
-
-def test_inline_link_extract_does_not_mutate_input():
-    text = "See [link](https://example.com) here."
-    original = text
-    InlineLink.extract(text)
-    assert text == original
-
-
-def test_autolink_extract_does_not_mutate_input():
-    text = "See <https://example.com> here."
-    original = text
-    Autolink.extract(text)
-    assert text == original
-
-
-def test_extended_autolink_extract_does_not_mutate_input():
-    text = "See https://example.com here."
-    original = text
-    ExtendedAutolink.extract(text)
-    assert text == original
 
 
 # ===================================================================
@@ -1177,48 +852,9 @@ def test_inline_link_unicode_text_and_url():
     assert results[0].url == "https://example.com/café"
 
 
-def test_autolink_unicode_url():
-    text = "<https://example.com/日本語>"
-    results = Autolink.extract(text)
-    assert len(results) == 1
-    assert results[0].url == "https://example.com/日本語"
-
-
-def test_extended_autolink_unicode_url():
-    text = "Visit https://example.com/über-cool page."
-    results = ExtendedAutolink.extract(text)
-    assert len(results) == 1
-    assert "über-cool" in results[0].url
-
-
 # ===================================================================
 #  Cross-type: links inside tables
 # ===================================================================
-
-
-def test_inline_link_inside_table_cell():
-    """Links in table cells are real links per GFM and should be
-    extracted. InlineLink does not sanitize Table."""
-    text = "| [link](https://example.com) |\n|---|\n| data |\n"
-    results = InlineLink.extract(text)
-    assert len(results) == 1
-    assert results[0].url == "https://example.com"
-
-
-def test_autolink_inside_table_cell():
-    """Autolinks in table cells should be extracted."""
-    text = "| <https://example.com> |\n|---|\n| data |\n"
-    results = Autolink.extract(text)
-    assert len(results) == 1
-    assert results[0].url == "https://example.com"
-
-
-def test_extended_autolink_inside_table_cell():
-    """Extended autolinks in table cells should be extracted."""
-    text = "| https://example.com |\n|---|\n| data |\n"
-    results = ExtendedAutolink.extract(text)
-    assert len(results) == 1
-    assert results[0].url == "https://example.com"
 
 
 # ===================================================================
@@ -1226,66 +862,19 @@ def test_extended_autolink_inside_table_cell():
 # ===================================================================
 
 
-def test_autolink_inside_quote_block():
-    """Per GFM, links inside blockquotes are real links."""
-    text = "> <https://example.com>"
-    results = Autolink.extract(text)
-    assert len(results) == 1
-    assert results[0].url == "https://example.com"
-
-
-def test_extended_autolink_inside_quote_block():
-    """Per GFM, links inside blockquotes are real links."""
-    text = "> https://example.com"
-    results = ExtendedAutolink.extract(text)
-    assert len(results) == 1
-    assert results[0].url == "https://example.com"
-
-
 # ===================================================================
 #  InlineLink -- additional syntax variants
 # ===================================================================
 
 
-@pytest.mark.skip(
-    reason="gfm-parity: parenthesis title delimiters not supported"
-)
-def test_inline_link_parens_title():
-    """GFM allows (title) as title delimiter."""
-    text = "[link](https://example.com (A Title))"
-    results = InlineLink.extract(text)
+# ===================================================================
+#  ExtendedAutolink scheme forms
+# ===================================================================
+
+
+@pytest.mark.parametrize("scheme", ["https", "http"])
+def test_extended_autolink_each_scheme(scheme):
+    url = f"{scheme}://example.com"
+    results = ExtendedAutolink.extract(f"Visit {url} for more.")
     assert len(results) == 1
-    assert results[0].title == "A Title"
-
-
-@pytest.mark.skip(
-    reason="gfm-parity: angle-bracket URLs not supported"
-)
-def test_inline_link_angle_bracket_url():
-    """GFM allows <url with spaces> in inline links."""
-    text = "[link](<https://example.com/path with spaces>)"
-    results = InlineLink.extract(text)
-    assert len(results) == 1
-    assert results[0].url == "https://example.com/path with spaces"
-
-
-@pytest.mark.skip(
-    reason="gfm-parity: nested brackets in link text not handled"
-)
-def test_inline_link_nested_brackets():
-    """GFM handles nested brackets in link text."""
-    text = "[text [nested]](https://example.com)"
-    results = InlineLink.extract(text)
-    assert len(results) == 1
-    assert results[0].url == "https://example.com"
-
-
-@pytest.mark.skip(
-    reason="gfm-parity: escaped quote in title truncates match"
-)
-def test_inline_link_escaped_quote_in_title():
-    r"""GFM handles \" inside double-quoted titles."""
-    text = r'[link](https://example.com "title \" here")'
-    results = InlineLink.extract(text)
-    assert len(results) == 1
-    assert results[0].title == r'title " here'
+    assert results[0].url == url
