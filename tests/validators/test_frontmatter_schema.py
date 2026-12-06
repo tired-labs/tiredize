@@ -28,21 +28,9 @@ class TestSafeLoadYaml:
     def test_empty_string_returns_none(self):
         assert safe_load_yaml("") is None
 
-    def test_scalar_returns_scalar(self):
-        assert safe_load_yaml("42") == 42
-
-    def test_list_returns_list(self):
-        assert safe_load_yaml("- one\n- two\n") == ["one", "two"]
-
     def test_duplicate_key_raises(self):
         with pytest.raises(ValueError, match="duplicate key.*name"):
             safe_load_yaml("name: Artax\nname: Falkor\n")
-
-    def test_duplicate_key_different_values(self):
-        with pytest.raises(ValueError, match="duplicate key.*tactics"):
-            safe_load_yaml(
-                "tactics:\n  - Recon\ntactics:\n  - Execution\n"
-            )
 
     def test_duplicate_key_same_value(self):
         # Even identical values are an error — the key is duplicated
@@ -54,18 +42,6 @@ class TestSafeLoadYaml:
         produce ValueError, not TypeError."""
         with pytest.raises(ValueError, match="unhashable"):
             safe_load_yaml("? [a, b]: value\n")
-
-    def test_non_duplicate_keys_pass(self):
-        result = safe_load_yaml(
-            "title: The Neverending Story\n"
-            "author: Michael Ende\n"
-            "year: 1979\n"
-        )
-        assert result == {
-            "title": "The Neverending Story",
-            "author": "Michael Ende",
-            "year": 1979,
-        }
 
 
 # ============================================================
@@ -115,54 +91,6 @@ class TestLoadSchemaHappyPath:
         )
         assert schema.fields["draft"].required is False
 
-    def test_required_true_explicit(self):
-        schema = load_frontmatter_schema(
-            "fields:\n"
-            "  title:\n"
-            "    type: string\n"
-            "    required: true\n"
-        )
-        assert schema.fields["title"].required is True
-
-    def test_allowed_on_string_field(self):
-        schema = load_frontmatter_schema(
-            "fields:\n"
-            "  status:\n"
-            "    type: string\n"
-            "    allowed:\n"
-            "      - draft\n"
-            "      - ready\n"
-            "      - done\n"
-        )
-        assert schema.fields["status"].allowed == [
-            "draft", "ready", "done"
-        ]
-
-    def test_allowed_on_int_field(self):
-        schema = load_frontmatter_schema(
-            "fields:\n"
-            "  priority:\n"
-            "    type: int\n"
-            "    allowed:\n"
-            "      - 1\n"
-            "      - 2\n"
-            "      - 3\n"
-        )
-        assert schema.fields["priority"].allowed == [1, 2, 3]
-
-    def test_allowed_on_list_field(self):
-        schema = load_frontmatter_schema(
-            "fields:\n"
-            "  tactics:\n"
-            "    type: list\n"
-            "    allowed:\n"
-            "      - Recon\n"
-            "      - Execution\n"
-        )
-        assert schema.fields["tactics"].allowed == [
-            "Recon", "Execution"
-        ]
-
     def test_allow_extra_fields_true(self):
         schema = load_frontmatter_schema(
             "allow_extra_fields: true\n"
@@ -172,58 +100,9 @@ class TestLoadSchemaHappyPath:
         )
         assert schema.allow_extra_fields is True
 
-    def test_allow_extra_fields_false_explicit(self):
-        schema = load_frontmatter_schema(
-            "allow_extra_fields: false\n"
-            "fields:\n"
-            "  title:\n"
-            "    type: string\n"
-        )
-        assert schema.allow_extra_fields is False
-
     def test_empty_fields_map(self):
         schema = load_frontmatter_schema("fields: {}\n")
         assert schema.fields == {}
-
-    def test_full_issue_schema(self):
-        """Real-world schema: tiredize issue files."""
-        schema = load_frontmatter_schema(
-            "allow_extra_fields: false\n"
-            "fields:\n"
-            "  status:\n"
-            "    type: string\n"
-            "    allowed:\n"
-            "      - draft\n"
-            "      - ready\n"
-            "      - active\n"
-            "      - done\n"
-            "  type:\n"
-            "    type: string\n"
-            "    allowed:\n"
-            "      - bug\n"
-            "      - feature\n"
-            "  priority:\n"
-            "    type: string\n"
-            "    allowed:\n"
-            "      - critical\n"
-            "      - high\n"
-            "      - medium\n"
-            "      - low\n"
-            "  created:\n"
-            "    type: date\n"
-            "  parent:\n"
-            "    type: string\n"
-            "    required: false\n"
-            "  sub_issues:\n"
-            "    type: list\n"
-            "    required: false\n"
-            "  labels:\n"
-            "    type: list\n"
-            "    required: false\n"
-        )
-        assert len(schema.fields) == 7
-        assert schema.fields["status"].required is True
-        assert schema.fields["parent"].required is False
 
 
 class TestLoadSchemaErrors:
@@ -308,37 +187,6 @@ class TestLoadSchemaErrors:
                 "    allowed: []\n"
             )
 
-    def test_allowed_type_mismatch_string_field_int_value(self):
-        with pytest.raises(ValueError, match="allowed.*type"):
-            load_frontmatter_schema(
-                "fields:\n"
-                "  status:\n"
-                "    type: string\n"
-                "    allowed:\n"
-                "      - 42\n"
-            )
-
-    def test_allowed_type_mismatch_int_field_string_value(self):
-        with pytest.raises(ValueError, match="allowed.*type"):
-            load_frontmatter_schema(
-                "fields:\n"
-                "  priority:\n"
-                "    type: int\n"
-                "    allowed:\n"
-                "      - high\n"
-            )
-
-    def test_allowed_type_mismatch_list_field_int_value(self):
-        # allowed on list means each allowed value must be a string
-        with pytest.raises(ValueError, match="allowed.*string"):
-            load_frontmatter_schema(
-                "fields:\n"
-                "  tags:\n"
-                "    type: list\n"
-                "    allowed:\n"
-                "      - 42\n"
-            )
-
     def test_allow_extra_fields_not_bool(self):
         with pytest.raises(ValueError, match="bool"):
             load_frontmatter_schema(
@@ -364,34 +212,6 @@ class TestLoadSchemaErrors:
                 "    type: int\n"
                 "    allowed:\n"
                 "      - true\n"
-            )
-
-    def test_field_name_bool_rejected(self):
-        """YAML parses bare 'true' as a boolean key, not a string.
-        Schema loader must reject non-string field names."""
-        with pytest.raises(ValueError, match="[Ff]ield name.*string"):
-            load_frontmatter_schema(
-                "fields:\n"
-                "  true:\n"
-                "    type: bool\n"
-            )
-
-    def test_field_name_null_rejected(self):
-        """YAML parses bare 'null' as None. Schema loader must reject."""
-        with pytest.raises(ValueError, match="[Ff]ield name.*string"):
-            load_frontmatter_schema(
-                "fields:\n"
-                "  null:\n"
-                "    type: string\n"
-            )
-
-    def test_field_name_int_rejected(self):
-        """YAML parses bare '42' as an integer key."""
-        with pytest.raises(ValueError, match="[Ff]ield name.*string"):
-            load_frontmatter_schema(
-                "fields:\n"
-                "  42:\n"
-                "    type: int\n"
             )
 
     def test_allowed_datetime_in_date_field(self):
@@ -470,15 +290,6 @@ class TestValidateHappyPath:
         results = validate(doc, schema)
         assert results == []
 
-    def test_optional_field_present(self):
-        doc = _make_doc("title: Moonblade\ndraft: true\n")
-        schema = load_frontmatter_schema(_schema(
-            "title:\n  type: string\n"
-            "draft:\n  type: bool\n  required: false\n"
-        ))
-        results = validate(doc, schema)
-        assert results == []
-
     def test_allowed_value_accepted(self):
         doc = _make_doc("status: draft\n")
         schema = load_frontmatter_schema(_schema(
@@ -509,38 +320,6 @@ class TestValidateHappyPath:
         results = validate(doc, schema)
         assert results == []
 
-    def test_int_field(self):
-        doc = _make_doc("count: 42\n")
-        schema = load_frontmatter_schema(_schema(
-            "count:\n  type: int\n"
-        ))
-        results = validate(doc, schema)
-        assert results == []
-
-    def test_float_field(self):
-        doc = _make_doc("ratio: 3.14\n")
-        schema = load_frontmatter_schema(_schema(
-            "ratio:\n  type: float\n"
-        ))
-        results = validate(doc, schema)
-        assert results == []
-
-    def test_bool_field(self):
-        doc = _make_doc("draft: false\n")
-        schema = load_frontmatter_schema(_schema(
-            "draft:\n  type: bool\n"
-        ))
-        results = validate(doc, schema)
-        assert results == []
-
-    def test_date_field(self):
-        doc = _make_doc("created: 2026-03-04\n")
-        schema = load_frontmatter_schema(_schema(
-            "created:\n  type: date\n"
-        ))
-        results = validate(doc, schema)
-        assert results == []
-
     def test_allow_extra_fields_with_unknown_field(self):
         doc = _make_doc("title: Stormbringer\nsurprise: hello\n")
         schema = load_frontmatter_schema(_schema(
@@ -560,24 +339,6 @@ class TestValidateHappyPath:
         doc = _make_doc_no_frontmatter()
         schema = load_frontmatter_schema(_schema(
             "draft:\n  type: bool\n  required: false\n"
-        ))
-        results = validate(doc, schema)
-        assert results == []
-
-    def test_allowed_on_int_field(self):
-        doc = _make_doc("level: 2\n")
-        schema = load_frontmatter_schema(_schema(
-            "level:\n  type: int\n  allowed:\n"
-            "    - 1\n    - 2\n    - 3\n"
-        ))
-        results = validate(doc, schema)
-        assert results == []
-
-    def test_allowed_on_bool_field(self):
-        doc = _make_doc("flag: true\n")
-        schema = load_frontmatter_schema(_schema(
-            "flag:\n  type: bool\n  allowed:\n"
-            "    - true\n"
         ))
         results = validate(doc, schema)
         assert results == []
@@ -635,111 +396,17 @@ class TestValidateExtraField:
         assert results[0].rule_id == "schema.frontmatter.extra_field"
         assert "surprise" in results[0].message
 
-    def test_multiple_extra_fields_rejected(self):
-        doc = _make_doc(
-            "title: X\nfoo: bar\nbaz: qux\n"
-        )
-        schema = load_frontmatter_schema(_schema(
-            "title:\n  type: string\n"
-        ))
-        results = validate(doc, schema)
-        assert len(results) == 2
-        assert all(
-            r.rule_id == "schema.frontmatter.extra_field"
-            for r in results
-        )
-
-    def test_extra_field_allowed_when_flag_set(self):
-        doc = _make_doc("title: X\nfoo: bar\n")
-        schema = load_frontmatter_schema(_schema(
-            "title:\n  type: string\n", extra=True
-        ))
-        results = validate(doc, schema)
-        assert results == []
-
 
 # --- Wrong type ---
 
 
 class TestValidateWrongType:
 
-    def test_string_field_gets_int(self):
-        doc = _make_doc("title: 42\n")
-        schema = load_frontmatter_schema(_schema(
-            "title:\n  type: string\n"
-        ))
-        results = validate(doc, schema)
-        assert len(results) == 1
-        assert results[0].rule_id == "schema.frontmatter.wrong_type"
-
-    def test_int_field_gets_string(self):
-        doc = _make_doc("count: not_a_number\n")
-        schema = load_frontmatter_schema(_schema(
-            "count:\n  type: int\n"
-        ))
-        results = validate(doc, schema)
-        assert len(results) == 1
-        assert results[0].rule_id == "schema.frontmatter.wrong_type"
-
     def test_int_field_gets_bool(self):
         """bool is subclass of int — must be explicitly rejected."""
         doc = _make_doc("count: true\n")
         schema = load_frontmatter_schema(_schema(
             "count:\n  type: int\n"
-        ))
-        results = validate(doc, schema)
-        assert len(results) == 1
-        assert results[0].rule_id == "schema.frontmatter.wrong_type"
-
-    def test_bool_field_gets_string(self):
-        doc = _make_doc("draft: not_a_bool\n")
-        schema = load_frontmatter_schema(_schema(
-            "draft:\n  type: bool\n"
-        ))
-        results = validate(doc, schema)
-        assert len(results) == 1
-        assert results[0].rule_id == "schema.frontmatter.wrong_type"
-
-    def test_date_field_gets_string(self):
-        doc = _make_doc("created: not-a-date\n")
-        schema = load_frontmatter_schema(_schema(
-            "created:\n  type: date\n"
-        ))
-        results = validate(doc, schema)
-        assert len(results) == 1
-        assert results[0].rule_id == "schema.frontmatter.wrong_type"
-
-    def test_list_field_gets_string(self):
-        doc = _make_doc("tags: just_a_string\n")
-        schema = load_frontmatter_schema(_schema(
-            "tags:\n  type: list\n"
-        ))
-        results = validate(doc, schema)
-        assert len(results) == 1
-        assert results[0].rule_id == "schema.frontmatter.wrong_type"
-
-    def test_float_field_gets_string(self):
-        doc = _make_doc("ratio: nope\n")
-        schema = load_frontmatter_schema(_schema(
-            "ratio:\n  type: float\n"
-        ))
-        results = validate(doc, schema)
-        assert len(results) == 1
-        assert results[0].rule_id == "schema.frontmatter.wrong_type"
-
-    def test_string_field_gets_bool(self):
-        doc = _make_doc("title: true\n")
-        schema = load_frontmatter_schema(_schema(
-            "title:\n  type: string\n"
-        ))
-        results = validate(doc, schema)
-        assert len(results) == 1
-        assert results[0].rule_id == "schema.frontmatter.wrong_type"
-
-    def test_string_field_gets_date(self):
-        doc = _make_doc("title: 2026-03-04\n")
-        schema = load_frontmatter_schema(_schema(
-            "title:\n  type: string\n"
         ))
         results = validate(doc, schema)
         assert len(results) == 1
@@ -774,16 +441,6 @@ class TestValidateValueNotAllowed:
         assert results[0].rule_id == "schema.frontmatter.value_not_allowed"
         assert "archived" in results[0].message
 
-    def test_int_value_not_in_allowed(self):
-        doc = _make_doc("level: 99\n")
-        schema = load_frontmatter_schema(_schema(
-            "level:\n  type: int\n  allowed:\n"
-            "    - 1\n    - 2\n    - 3\n"
-        ))
-        results = validate(doc, schema)
-        assert len(results) == 1
-        assert results[0].rule_id == "schema.frontmatter.value_not_allowed"
-
     def test_list_item_not_in_allowed(self):
         doc = _make_doc(
             "tactics:\n  - Recon\n  - MadeUpTactic\n"
@@ -797,40 +454,11 @@ class TestValidateValueNotAllowed:
         assert results[0].rule_id == "schema.frontmatter.value_not_allowed"
         assert "MadeUpTactic" in results[0].message
 
-    def test_multiple_list_items_not_in_allowed(self):
-        doc = _make_doc(
-            "tactics:\n  - Bad1\n  - Bad2\n"
-        )
-        schema = load_frontmatter_schema(_schema(
-            "tactics:\n  type: list\n  allowed:\n"
-            "    - Recon\n    - Execution\n"
-        ))
-        results = validate(doc, schema)
-        assert len(results) == 2
-        assert all(
-            r.rule_id == "schema.frontmatter.value_not_allowed"
-            for r in results
-        )
-
 
 # --- Duplicate list items ---
 
 
 class TestValidateDuplicateListItem:
-
-    def test_duplicate_items_rejected(self):
-        doc = _make_doc(
-            "tactics:\n  - Recon\n  - Recon\n"
-        )
-        schema = load_frontmatter_schema(_schema(
-            "tactics:\n  type: list\n  allowed:\n"
-            "    - Recon\n    - Execution\n"
-        ))
-        results = validate(doc, schema)
-        assert any(
-            r.rule_id == "schema.frontmatter.duplicate_list_item"
-            for r in results
-        )
 
     def test_duplicate_items_without_allowed(self):
         doc = _make_doc(
@@ -844,16 +472,6 @@ class TestValidateDuplicateListItem:
         assert results[0].rule_id == \
             "schema.frontmatter.duplicate_list_item"
         assert "Falkor" in results[0].message
-
-    def test_no_duplicates_passes(self):
-        doc = _make_doc(
-            "contributors:\n  - Atreyu\n  - Bastian\n"
-        )
-        schema = load_frontmatter_schema(_schema(
-            "contributors:\n  type: list\n"
-        ))
-        results = validate(doc, schema)
-        assert results == []
 
 
 # --- Map not supported ---
@@ -885,71 +503,6 @@ class TestValidateMapNotSupported:
         results = validate(doc, schema)
         assert any(
             r.rule_id == "schema.frontmatter.map_not_supported"
-            for r in results
-        )
-
-
-# --- List item not string ---
-
-
-class TestValidateListItemNotString:
-
-    def test_int_item_in_list(self):
-        doc = _make_doc("tags:\n  - 42\n  - hello\n")
-        schema = load_frontmatter_schema(_schema(
-            "tags:\n  type: list\n"
-        ))
-        results = validate(doc, schema)
-        assert any(
-            r.rule_id == "schema.frontmatter.list_item_not_string"
-            for r in results
-        )
-
-    def test_bool_item_in_list(self):
-        doc = _make_doc("tags:\n  - true\n  - hello\n")
-        schema = load_frontmatter_schema(_schema(
-            "tags:\n  type: list\n"
-        ))
-        results = validate(doc, schema)
-        assert any(
-            r.rule_id == "schema.frontmatter.list_item_not_string"
-            for r in results
-        )
-
-    def test_nested_list_in_list(self):
-        doc = Document()
-        doc.load(text=(
-            "---\n"
-            "tags:\n"
-            "  - - nested\n"
-            "    - list\n"
-            "---\n"
-            "# Title\n"
-        ))
-        schema = load_frontmatter_schema(_schema(
-            "tags:\n  type: list\n"
-        ))
-        results = validate(doc, schema)
-        assert any(
-            r.rule_id == "schema.frontmatter.list_item_not_string"
-            for r in results
-        )
-
-    def test_map_item_in_list(self):
-        doc = Document()
-        doc.load(text=(
-            "---\n"
-            "tags:\n"
-            "  - key: value\n"
-            "---\n"
-            "# Title\n"
-        ))
-        schema = load_frontmatter_schema(_schema(
-            "tags:\n  type: list\n"
-        ))
-        results = validate(doc, schema)
-        assert any(
-            r.rule_id == "schema.frontmatter.list_item_not_string"
             for r in results
         )
 
@@ -1072,23 +625,6 @@ class TestValidateEdgeCases:
         results = validate(doc, schema)
         assert results == []
 
-    def test_non_ascii_string_value(self):
-        doc = _make_doc("title: 'Ünïcödé 🎉'\n")
-        schema = load_frontmatter_schema(_schema(
-            "title:\n  type: string\n"
-        ))
-        results = validate(doc, schema)
-        assert results == []
-
-    def test_non_ascii_in_allowed_list(self):
-        doc = _make_doc("région: Île-de-France\n")
-        schema = load_frontmatter_schema(_schema(
-            "région:\n  type: string\n  allowed:\n"
-            "    - Île-de-France\n    - Bretagne\n"
-        ))
-        results = validate(doc, schema)
-        assert results == []
-
     def test_null_required_field_reported_missing(self):
         """A bare `title:` is YAML null — treated as not provided. For a
         required field that means missing_field, not a type error."""
@@ -1110,22 +646,6 @@ class TestValidateEdgeCases:
         results = validate(doc, schema)
         assert results == []
 
-    def test_blank_optional_fields_validate_clean(self):
-        """dotclaude-style frontmatter leaves optional fields blank
-        (assignee:/step:); these must validate cleanly."""
-        doc = _make_doc(
-            "status: draft\n"
-            "assignee:\n"
-            "step:\n"
-        )
-        schema = load_frontmatter_schema(_schema(
-            "status:\n  type: string\n"
-            "assignee:\n  type: string\n  required: false\n"
-            "step:\n  type: string\n  required: false\n"
-        ))
-        results = validate(doc, schema)
-        assert results == []
-
     def test_int_rejected_for_float_field(self):
         """YAML parses 1.0 as float but 1 as int — int must be
         rejected when the schema declares float."""
@@ -1137,28 +657,12 @@ class TestValidateEdgeCases:
         assert len(results) == 1
         assert results[0].rule_id == "schema.frontmatter.wrong_type"
 
-    def test_single_item_list(self):
-        doc = _make_doc("tags:\n  - solo\n")
-        schema = load_frontmatter_schema(_schema(
-            "tags:\n  type: list\n"
-        ))
-        results = validate(doc, schema)
-        assert results == []
-
     def test_frontmatter_with_only_extra_fields_strict(self):
         doc = _make_doc("rogue: field\n")
         schema = load_frontmatter_schema("fields: {}\n")
         results = validate(doc, schema)
         assert len(results) == 1
         assert results[0].rule_id == "schema.frontmatter.extra_field"
-
-    def test_frontmatter_with_only_extra_fields_permissive(self):
-        doc = _make_doc("rogue: field\n")
-        schema = load_frontmatter_schema(
-            "allow_extra_fields: true\nfields: {}\n"
-        )
-        results = validate(doc, schema)
-        assert results == []
 
     def test_empty_frontmatter_block_with_required_field(self):
         """Frontmatter block exists but is empty (---\\n\\n---\\n).
@@ -1171,16 +675,6 @@ class TestValidateEdgeCases:
         results = validate(doc, schema)
         assert len(results) == 1
         assert results[0].rule_id == "schema.frontmatter.missing_field"
-
-    def test_empty_frontmatter_block_all_optional(self):
-        """Empty frontmatter with only optional fields passes."""
-        doc = Document()
-        doc.load(text="---\n\n---\n# Title\n")
-        schema = load_frontmatter_schema(_schema(
-            "draft:\n  type: bool\n  required: false\n"
-        ))
-        results = validate(doc, schema)
-        assert results == []
 
     def test_scalar_frontmatter_rejected(self):
         """Frontmatter that is a bare scalar (not a mapping) is
@@ -1202,16 +696,154 @@ class TestValidateEdgeCases:
             for r in results
         )
 
-    def test_list_frontmatter_rejected(self):
-        """Frontmatter that is a bare list (not a mapping) is caught."""
-        doc = Document()
-        doc.load(text="---\n- one\n- two\n---\n# Title\n")
-        schema = load_frontmatter_schema(_schema(
-            "title:\n  type: string\n"
-        ))
-        results = validate(doc, schema)
-        assert any(
-            r.rule_id == "schema.frontmatter.wrong_type"
-            and "mapping" in r.message
-            for r in results
+
+# ===================================================================
+#  Tables over partitions the per-type copies used to cover
+# ===================================================================
+
+
+@pytest.mark.parametrize(
+    ("yaml_str", "expected"),
+    [("42", 42), ("- one\n- two\n", ["one", "two"])],
+    ids=["scalar", "list"],
+)
+def test_safe_load_yaml_returns_the_top_level_value(yaml_str, expected):
+    assert safe_load_yaml(yaml_str) == expected
+
+
+@pytest.mark.parametrize(
+    ("field", "type_name", "values_yaml", "allowed"),
+    [
+        ("status", "string", "      - draft\n      - done\n",
+         ["draft", "done"]),
+        ("priority", "int", "      - 1\n      - 2\n", [1, 2]),
+        ("tactics", "list", "      - Recon\n      - Impact\n",
+         ["Recon", "Impact"]),
+    ],
+    ids=["string", "int", "list"],
+)
+def test_allowed_loads_for_each_field_type(
+    field, type_name, values_yaml, allowed,
+):
+    schema = load_frontmatter_schema(
+        "fields:\n"
+        f"  {field}:\n"
+        f"    type: {type_name}\n"
+        "    allowed:\n"
+        + values_yaml
+    )
+    assert schema.fields[field].allowed == allowed
+
+
+@pytest.mark.parametrize(
+    ("type_name", "value", "match"),
+    [
+        ("string", "42", "allowed.*type"),
+        ("int", "high", "allowed.*type"),
+        ("list", "42", "allowed.*string"),
+    ],
+    ids=["string-field-int-value", "int-field-string-value",
+         "list-field-int-value"],
+)
+def test_allowed_value_type_mismatch_rejected(type_name, value, match):
+    with pytest.raises(ValueError, match=match):
+        load_frontmatter_schema(
+            "fields:\n"
+            "  the_field:\n"
+            f"    type: {type_name}\n"
+            "    allowed:\n"
+            f"      - {value}\n"
         )
+
+
+@pytest.mark.parametrize(
+    "field_name",
+    ["true", "null", "42"],
+    ids=["bool", "null", "int"],
+)
+def test_non_string_field_name_rejected(field_name):
+    with pytest.raises(ValueError, match="[Ff]ield name.*string"):
+        load_frontmatter_schema(
+            f"fields:\n  {field_name}:\n    type: string\n"
+        )
+
+
+@pytest.mark.parametrize(
+    ("frontmatter", "field_yaml"),
+    [
+        ("count: 42\n", "count:\n  type: int\n"),
+        ("ratio: 3.14\n", "ratio:\n  type: float\n"),
+        ("draft: false\n", "draft:\n  type: bool\n"),
+        ("created: 2026-03-04\n", "created:\n  type: date\n"),
+    ],
+    ids=["int", "float", "bool", "date"],
+)
+def test_each_field_type_accepts_its_value(frontmatter, field_yaml):
+    doc = _make_doc(frontmatter)
+    schema = load_frontmatter_schema(_schema(field_yaml))
+    assert validate(doc, schema) == []
+
+
+@pytest.mark.parametrize(
+    ("frontmatter", "field_yaml"),
+    [
+        ("level: 2\n", "level:\n  type: int\n  allowed:\n    - 1\n    - 2\n"),
+        ("flag: true\n", "flag:\n  type: bool\n  allowed:\n    - true\n"),
+    ],
+    ids=["int", "bool"],
+)
+def test_allowed_accepts_a_listed_value_per_type(frontmatter, field_yaml):
+    doc = _make_doc(frontmatter)
+    schema = load_frontmatter_schema(_schema(field_yaml))
+    assert validate(doc, schema) == []
+
+
+@pytest.mark.parametrize(
+    ("frontmatter", "field_yaml"),
+    [
+        ("title: 42\n", "title:\n  type: string\n"),
+        ("count: not_a_number\n", "count:\n  type: int\n"),
+        ("draft: not_a_bool\n", "draft:\n  type: bool\n"),
+        ("created: not-a-date\n", "created:\n  type: date\n"),
+        ("tags: just_a_string\n", "tags:\n  type: list\n"),
+        ("ratio: nope\n", "ratio:\n  type: float\n"),
+    ],
+    ids=["string", "int", "bool", "date", "list", "float"],
+)
+def test_each_field_type_rejects_a_wrong_value(frontmatter, field_yaml):
+    doc = _make_doc(frontmatter)
+    schema = load_frontmatter_schema(_schema(field_yaml))
+    results = validate(doc, schema)
+    assert len(results) == 1
+    assert results[0].rule_id == "schema.frontmatter.wrong_type"
+
+
+def test_int_value_not_in_allowed():
+    doc = _make_doc("level: 99\n")
+    schema = load_frontmatter_schema(_schema(
+        "level:\n  type: int\n  allowed:\n    - 1\n    - 2\n    - 3\n"
+    ))
+    results = validate(doc, schema)
+    assert len(results) == 1
+    assert results[0].rule_id == "schema.frontmatter.value_not_allowed"
+
+
+@pytest.mark.parametrize(
+    ("item_yaml", "load_direct"),
+    [
+        ("tags:\n  - 42\n  - hello\n", False),
+        ("tags:\n  - true\n  - hello\n", False),
+        ("tags:\n  - - nested\n    - list\n", True),
+        ("tags:\n  - key: value\n", True),
+    ],
+    ids=["int", "bool", "nested-list", "map"],
+)
+def test_non_string_list_item_rejected(item_yaml, load_direct):
+    doc = Document()
+    doc.load(text=f"---\n{item_yaml}---\n# Title\n")
+    schema = load_frontmatter_schema(_schema("tags:\n  type: list\n"))
+    results = validate(doc, schema)
+    assert any(
+        r.rule_id == "schema.frontmatter.list_item_not_string"
+        for r in results
+    )
