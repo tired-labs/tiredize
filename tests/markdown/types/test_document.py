@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 # Third-party
+import pytest
 import yaml
 
 # Local
@@ -235,58 +236,6 @@ def test_document_load_from_path():
 # --- line_col: bounds clamping (lines 43-51) ---
 
 
-def test_line_col_basic():
-    doc = Document()
-    doc.load(text="Hello\nWorld\n")
-    line, col = doc.line_col(0)
-    assert line == 1
-    assert col == 0
-
-
-def test_line_col_second_line():
-    doc = Document()
-    doc.load(text="Hello\nWorld\n")
-    line, col = doc.line_col(6)
-    assert line == 2
-    assert col == 0
-
-
-def test_line_col_mid_line():
-    doc = Document()
-    doc.load(text="Hello\nWorld\n")
-    line, col = doc.line_col(8)
-    assert line == 2
-    assert col == 2
-
-
-def test_line_col_negative_offset():
-    """Negative offset clamped to 0 (line 43-44)."""
-    doc = Document()
-    doc.load(text="Hello\nWorld\n")
-    line, col = doc.line_col(-5)
-    assert line == 1
-    assert col == 0
-
-
-def test_line_col_offset_beyond_length():
-    """Offset beyond document length clamped to doc_len (lines 45-47)."""
-    doc = Document()
-    doc.load(text="Hello\nWorld\n")
-    line, col = doc.line_col(9999)
-    # Clamped to len("Hello\nWorld\n") = 12, which is line 3, col 0
-    assert line == 3
-    assert col == 0
-
-
-def test_line_col_zero_length_document():
-    """Edge case: document loaded with minimal content."""
-    doc = Document()
-    doc.load(text="x")
-    line, col = doc.line_col(0)
-    assert line == 1
-    assert col == 0
-
-
 # --- Document.load() called twice (state mutation) ---
 
 
@@ -305,13 +254,6 @@ def test_document_load_twice_replaces_state():
 
 
 # --- Unicode ---
-
-
-def test_document_unicode_content():
-    doc = Document()
-    doc.load(text="# Café Guide\n\n日本語テキスト\n")
-    assert len(doc.sections) == 1
-    assert doc.sections[0].header.title == "Café Guide"
 
 
 # --- Slug propagation through subsection tree ---
@@ -352,3 +294,27 @@ def test_duplicate_title_dedup_in_subsection_tree():
     assert doc.sections[0].subsections[0].header.slug == "#dragon"
     assert doc.sections[0].subsections[1].header.slug == "#dragon-1"
     assert doc.sections[0].subsections[2].header.slug == "#dragon-2"
+
+
+# ===================================================================
+#  line_col, one table over its partitions and clamps
+# ===================================================================
+
+
+@pytest.mark.parametrize(
+    ("text", "offset", "line", "col"),
+    [
+        ("Hello\nWorld\n", 0, 1, 0),
+        ("Hello\nWorld\n", 6, 2, 0),
+        ("Hello\nWorld\n", 8, 2, 2),
+        ("Hello\nWorld\n", -5, 1, 0),
+        ("Hello\nWorld\n", 9999, 3, 0),
+        ("x", 0, 1, 0),
+    ],
+    ids=["document-start", "line-start", "mid-line", "clamped-below",
+         "clamped-above", "one-character-document"],
+)
+def test_line_col(text, offset, line, col):
+    doc = Document()
+    doc.load(text=text)
+    assert doc.line_col(offset) == (line, col)

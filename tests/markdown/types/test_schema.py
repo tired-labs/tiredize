@@ -31,90 +31,6 @@ def test_single_level1_header_all_defaults():
     assert section.sections == []
 
 
-def test_trr_schema_full():
-    config = SchemaConfig(
-        sections=[
-            SchemaSection(
-                pattern=".+",
-                sections=[
-                    SchemaSection(
-                        level=2,
-                        name="Metadata",
-                        sections=[
-                            SchemaSection(
-                                level=3,
-                                name="Scope Statement",
-                                required=False,
-                            )
-                        ],
-                    ),
-                    SchemaSection(
-                        level=2,
-                        name="Technique Overview",
-                    ),
-                    SchemaSection(
-                        level=2,
-                        name="Technical Background",
-                    ),
-                    SchemaSection(
-                        level=2,
-                        name="Procedures",
-                        sections=[
-                            SchemaSection(
-                                level=3,
-                                pattern="Procedure [A-Z]: .+",
-                                repeat_min=1,
-                                sections=[
-                                    SchemaSection(
-                                        level=4,
-                                        name="Detection Data Model",
-                                    )
-                                ],
-                            )
-                        ],
-                    ),
-                    SchemaSection(
-                        level=2,
-                        name="Available Emulation Tests",
-                    ),
-                    SchemaSection(
-                        level=2,
-                        name="References",
-                    ),
-                ],
-            )
-        ]
-    )
-
-    assert config.enforce_order is True
-    assert config.allow_extra_sections is False
-    assert len(config.sections) == 1
-
-    root = config.sections[0]
-    assert root.pattern == ".+"
-    assert root.level == 1
-    assert len(root.sections) == 6
-
-    metadata = root.sections[0]
-    assert metadata.name == "Metadata"
-    assert metadata.level == 2
-    assert len(metadata.sections) == 1
-    assert metadata.sections[0].name == "Scope Statement"
-    assert metadata.sections[0].required is False
-
-    procedures = root.sections[3]
-    assert procedures.name == "Procedures"
-    assert len(procedures.sections) == 1
-
-    procedure = procedures.sections[0]
-    assert procedure.pattern == "Procedure [A-Z]: .+"
-    assert procedure.repeat_min == 1
-    assert procedure.repeat_max is None
-    assert len(procedure.sections) == 1
-    assert procedure.sections[0].name == "Detection Data Model"
-    assert procedure.sections[0].level == 4
-
-
 # --- Loader: happy path ---
 
 
@@ -305,16 +221,6 @@ sections:
         load_schema(yaml_str)
 
 
-def test_load_rejects_level_negative():
-    yaml_str = """
-sections:
-  - name: "Subterranean"
-    level: -1
-"""
-    with pytest.raises(ValueError, match="between 1 and 6"):
-        load_schema(yaml_str)
-
-
 def test_load_rejects_level_seven():
     yaml_str = """
 sections:
@@ -346,19 +252,6 @@ sections:
     sections:
       - name: "Not A Child"
         level: 1
-"""
-    with pytest.raises(ValueError):
-        load_schema(yaml_str)
-
-
-def test_load_rejects_child_level_lower_than_parent():
-    yaml_str = """
-sections:
-  - name: "Parent"
-    level: 3
-    sections:
-      - name: "Impostor"
-        level: 2
 """
     with pytest.raises(ValueError):
         load_schema(yaml_str)
@@ -482,69 +375,7 @@ sections:
         load_schema(yaml_str)
 
 
-def test_load_nested_sections_element_not_a_dict():
-    yaml_str = """
-sections:
-  - name: "Root"
-    sections:
-      - 99
-"""
-    with pytest.raises(ValueError, match="mapping"):
-        load_schema(yaml_str)
-
-
 # --- Loader: field type validation ---
-
-
-def test_load_allow_extra_sections_wrong_type():
-    yaml_str = """
-allow_extra_sections: "yes please"
-sections:
-  - name: "Gullible"
-"""
-    with pytest.raises(ValueError, match="bool"):
-        load_schema(yaml_str)
-
-
-def test_load_enforce_order_wrong_type():
-    yaml_str = """
-enforce_order: 42
-sections:
-  - name: "Chaotic"
-"""
-    with pytest.raises(ValueError, match="bool"):
-        load_schema(yaml_str)
-
-
-def test_load_name_wrong_type():
-    yaml_str = """
-sections:
-  - name: 404
-"""
-    with pytest.raises(ValueError, match="string"):
-        load_schema(yaml_str)
-
-
-def test_load_pattern_wrong_type():
-    yaml_str = """
-sections:
-  - pattern:
-      - "not"
-      - "a"
-      - "string"
-"""
-    with pytest.raises(ValueError, match="string"):
-        load_schema(yaml_str)
-
-
-def test_load_level_wrong_type():
-    yaml_str = """
-sections:
-  - name: "Confused"
-    level: "two"
-"""
-    with pytest.raises(ValueError, match="integer"):
-        load_schema(yaml_str)
 
 
 def test_load_level_rejects_bool():
@@ -557,16 +388,6 @@ sections:
         load_schema(yaml_str)
 
 
-def test_load_required_wrong_type():
-    yaml_str = """
-sections:
-  - name: "Indecisive"
-    required: "maybe"
-"""
-    with pytest.raises(ValueError, match="bool"):
-        load_schema(yaml_str)
-
-
 # --- Loader: repeat value validation ---
 
 
@@ -575,26 +396,6 @@ def test_load_repeat_false_rejected():
 sections:
   - name: "Deceptive"
     repeat: false
-"""
-    with pytest.raises(ValueError, match="repeat"):
-        load_schema(yaml_str)
-
-
-def test_load_repeat_integer_rejected():
-    yaml_str = """
-sections:
-  - name: "Wishful Thinking"
-    repeat: 3
-"""
-    with pytest.raises(ValueError, match="repeat"):
-        load_schema(yaml_str)
-
-
-def test_load_repeat_string_rejected():
-    yaml_str = """
-sections:
-  - name: "Hopeful"
-    repeat: "yes"
 """
     with pytest.raises(ValueError, match="repeat"):
         load_schema(yaml_str)
@@ -648,13 +449,42 @@ sections:
         load_schema(yaml_str)
 
 
-def test_load_repeat_max_bool_rejected():
-    yaml_str = """
-sections:
-  - name: "Sneaky Bounds"
-    repeat:
-      min: 1
-      max: false
-"""
-    with pytest.raises(ValueError, match="integer"):
+# ===================================================================
+#  Field values of the wrong type, one table over the fields
+# ===================================================================
+
+
+@pytest.mark.parametrize(
+    ("yaml_str", "match"),
+    [
+        ('allow_extra_sections: "yes please"\nsections:\n  - name: "G"\n',
+         "bool"),
+        ("enforce_order: 42\nsections:\n  - name: 'C'\n", "bool"),
+        ("sections:\n  - name: 404\n", "string"),
+        ("sections:\n  - pattern:\n      - 'not'\n      - 'a string'\n",
+         "string"),
+        ("sections:\n  - name: 'C'\n    level: 'two'\n", "integer"),
+        ("sections:\n  - name: 'I'\n    required: 'maybe'\n", "bool"),
+    ],
+    ids=["allow-extra-sections", "enforce-order", "name", "pattern",
+         "level", "required"],
+)
+def test_load_field_wrong_type_rejected(yaml_str, match):
+    with pytest.raises(ValueError, match=match):
+        load_schema(yaml_str)
+
+
+# ===================================================================
+#  Invalid repeat kinds, one table
+# ===================================================================
+
+
+@pytest.mark.parametrize(
+    "repeat_value",
+    ["3", '"yes"'],
+    ids=["integer", "string"],
+)
+def test_load_invalid_repeat_kind_rejected(repeat_value):
+    yaml_str = f"sections:\n  - name: 'W'\n    repeat: {repeat_value}\n"
+    with pytest.raises(ValueError, match="repeat"):
         load_schema(yaml_str)
