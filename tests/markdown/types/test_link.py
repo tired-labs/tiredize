@@ -1289,3 +1289,37 @@ def test_inline_link_escaped_quote_in_title():
     results = InlineLink.extract(text)
     assert len(results) == 1
     assert results[0].title == r'title " here'
+
+
+# --- Reference definitions are not autolink prose (issue #49) ---
+
+
+def test_extended_autolink_not_matched_inside_reference_definition():
+    """GitHub never renders a reference definition as prose, so its
+    URL must not be extracted as an extended autolink."""
+    from tiredize.markdown.types.document import Document
+    text = (
+        "# H\n\n"
+        "[\\[MS-ADTS\\] - Microsoft Learn]: "
+        "https://learn.microsoft.com/en-us/openspecs/ms-adts/8ebf2419\n"
+    )
+    document = Document()
+    document.load(text=text)
+    section = document.sections[0]
+    assert len(section.autolinks_extended) == 0
+    assert len(section.reference_definitions) == 1
+
+
+def test_extended_autolink_still_matched_in_prose_near_refdef():
+    """Prose autolinks keep working when a definition is nearby."""
+    from tiredize.markdown.types.document import Document
+    text = (
+        "# H\n\n"
+        "see https://example.com today\n\n"
+        "[label]: https://example.org/ref\n"
+    )
+    document = Document()
+    document.load(text=text)
+    section = document.sections[0]
+    assert len(section.autolinks_extended) == 1
+    assert section.autolinks_extended[0].url == "https://example.com"
