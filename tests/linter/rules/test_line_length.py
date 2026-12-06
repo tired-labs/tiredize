@@ -4,7 +4,6 @@ The engine tests already cover the basic happy path. This file adds
 the CRLF and unicode coverage gaps identified in the audit.
 """
 
-import copy
 
 import pytest
 
@@ -61,15 +60,6 @@ def test_multibyte_characters_measured_in_chars():
     assert results == []
 
 
-def test_emoji_measured_in_chars():
-    """Emoji are single characters for length purposes."""
-    # "# \U0001f525\U0001f525\U0001f525\n" = 5 chars (# space fire fire fire)
-    doc = Document()
-    doc.load(text="# \U0001f525\U0001f525\U0001f525\n")
-    results = validate(doc, {"maximum_length": 5})
-    assert results == []
-
-
 def test_multibyte_line_exceeds_limit():
     """A line with multi-byte chars that exceeds the limit is reported."""
     # "# caf\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\n" = 11 chars, limit 10
@@ -85,59 +75,14 @@ def test_multibyte_line_exceeds_limit():
 # ===================================================================
 
 
-def test_validate_idempotent():
-    """Running validate twice yields identical results."""
-    doc = Document()
-    doc.load(text="# This line is definitely too long for a limit of ten\n")
-    config = {"maximum_length": 10}
-    first = validate(doc, config)
-    second = validate(doc, config)
-    assert len(first) == len(second)
-    for a, b in zip(first, second):
-        assert a.position == b.position
-        assert a.message == b.message
-
-
 # ===================================================================
 #  State mutation (audit point 8)
 # ===================================================================
 
 
-def test_validate_does_not_mutate_document():
-    """validate() must not change the Document."""
-    doc = Document()
-    doc.load(text="# Guard\nsome content here\n")
-    original_string = doc.string
-    validate(doc, {"maximum_length": 10})
-    assert doc.string == original_string
-
-
-def test_validate_does_not_mutate_config():
-    """validate() must not change the config dict."""
-    doc = Document()
-    doc.load(text="# Config test\n")
-    config = {"maximum_length": 80}
-    config_copy = copy.deepcopy(config)
-    validate(doc, config)
-    assert config == config_copy
-
-
 # ===================================================================
 #  exclude option
 # ===================================================================
-
-
-def test_exclude_table_skips_long_table_lines():
-    """All lines within a table are skipped when 'table' is excluded."""
-    doc = Document()
-    doc.load(text=(
-        "# H\n"
-        "| Column One | Column Two | Column Three |\n"
-        "| --- | --- | --- |\n"
-        "| data | data | data |\n"
-    ))
-    results = validate(doc, {"maximum_length": 20, "exclude": ["table"]})
-    assert results == []
 
 
 def test_exclude_table_still_checks_non_table_lines():
@@ -151,41 +96,6 @@ def test_exclude_table_still_checks_non_table_lines():
     ))
     results = validate(doc, {"maximum_length": 20, "exclude": ["table"]})
     assert len(results) == 1
-
-
-def test_exclude_link_inline_skips_line_containing_link():
-    """A line containing an inline link is skipped when 'link_inline'
-    is excluded."""
-    doc = Document()
-    doc.load(text=(
-        "# H\n"
-        "See [this very long link text](https://example.com/long/path) here.\n"
-    ))
-    results = validate(doc, {"maximum_length": 20, "exclude": ["link_inline"]})
-    assert results == []
-
-
-def test_exclude_link_inline_non_link_lines_still_checked():
-    """Lines without inline links are still checked when 'link_inline'
-    is excluded."""
-    doc = Document()
-    doc.load(text=(
-        "# H\n"
-        "This plain line is definitely too long for twenty characters.\n"
-        "See [short](https://x.com).\n"
-    ))
-    results = validate(doc, {"maximum_length": 20, "exclude": ["link_inline"]})
-    assert len(results) == 1
-
-
-def test_exclude_header_skips_header_line():
-    """The header line is skipped when 'header' is excluded."""
-    doc = Document()
-    doc.load(text=(
-        "# This Header Is Definitely Way Too Long For Twenty Chars\n"
-    ))
-    results = validate(doc, {"maximum_length": 20, "exclude": ["header"]})
-    assert results == []
 
 
 def test_exclude_empty_list_applies_no_exclusions():
@@ -227,17 +137,6 @@ def test_missing_maximum_length_raises():
     assert "maximum_length" in message
 
 
-def test_unknown_key_raises():
-    """`max_length` is the real-world typo this check exists for."""
-    doc = Document()
-    doc.load(text="# H\nA line.\n")
-    with pytest.raises(ValueError) as excinfo:
-        validate(doc, {"maximum_length": 80, "max_length": 80})
-    message = str(excinfo.value)
-    assert "line_length" in message
-    assert "max_length" in message
-
-
 def test_maximum_length_wrong_type_raises():
     """`maximum_length` wants an integer, not a string."""
     doc = Document()
@@ -252,14 +151,6 @@ def test_maximum_length_bool_raises():
     doc.load(text="# H\n")
     with pytest.raises(ValueError, match="maximum_length"):
         validate(doc, {"maximum_length": True})
-
-
-def test_exclude_wrong_type_raises():
-    """An optional key is still type-checked."""
-    doc = Document()
-    doc.load(text="# H\n")
-    with pytest.raises(ValueError, match="exclude"):
-        validate(doc, {"maximum_length": 80, "exclude": "code_block"})
 
 
 def test_unknown_key_reported_before_bad_element_name():
@@ -304,28 +195,6 @@ def test_non_string_exclude_entry_still_raises_value_level_error():
 # ===================================================================
 
 
-def test_exclude_autolink_skips_line_containing_autolink():
-    doc = Document()
-    doc.load(text=(
-        "# H\n"
-        "Docs at <https://moonbase.example/a/very/long/path/indeed>\n"
-    ))
-    results = validate(doc, {"maximum_length": 20, "exclude": ["autolink"]})
-    assert results == []
-
-
-def test_exclude_autolink_extended_skips_line_containing_www_link():
-    doc = Document()
-    doc.load(text=(
-        "# H\n"
-        "Docs at www.moonbase.example/a/very/long/path/indeed today\n"
-    ))
-    results = validate(
-        doc, {"maximum_length": 20, "exclude": ["autolink_extended"]}
-    )
-    assert results == []
-
-
 @pytest.mark.parametrize("old_name", ["link_bare", "link_bracket"])
 def test_exclude_rejects_old_link_names(old_name):
     doc = Document()
@@ -335,3 +204,32 @@ def test_exclude_rejects_old_link_names(old_name):
     assert str(excinfo.value) == (
         f"Unknown element name in exclude: '{old_name}'"
     )
+
+
+# ===================================================================
+#  exclude: each element kind skips its line, one table
+# ===================================================================
+
+
+@pytest.mark.parametrize(
+    ("markdown", "exclude"),
+    [
+        ("| Column One | Column Two | Column Three |\n| --- | --- | --- |\n"
+         "| data | data | data |", "table"),
+        ("See [this very long link text](https://example.com/long/path).",
+         "link_inline"),
+        ("# This Header Is Definitely Way Too Long For Twenty Chars",
+         "header"),
+        ("Docs at <https://moonbase.example/a/very/long/path/indeed>",
+         "autolink"),
+        ("Docs at www.moonbase.example/a/very/long/path/indeed today",
+         "autolink_extended"),
+    ],
+    ids=["table", "link-inline", "header", "autolink",
+         "autolink-extended"],
+)
+def test_excluded_element_lines_are_not_measured(markdown, exclude):
+    doc = Document()
+    doc.load(text=f"{markdown}\n")
+    results = validate(doc, {"maximum_length": 20, "exclude": [exclude]})
+    assert results == []

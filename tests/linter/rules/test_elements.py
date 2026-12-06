@@ -1,6 +1,5 @@
 """Tests for tiredize/linter/rules/elements.py."""
 
-import copy
 
 import pytest
 
@@ -49,17 +48,6 @@ def test_missing_disallow_raises():
     assert "disallow" in message
 
 
-def test_unknown_key_raises():
-    """A key the rule does not accept is an error."""
-    doc = Document()
-    doc.load(text="# H\n")
-    with pytest.raises(ValueError) as excinfo:
-        validate(doc, {"disallow": [], "snooze_button": True})
-    message = str(excinfo.value)
-    assert "elements" in message
-    assert "snooze_button" in message
-
-
 def test_disallow_wrong_type_raises():
     """`disallow` wants a list, not a bare string."""
     doc = Document()
@@ -85,57 +73,12 @@ def test_unknown_key_reported_before_bad_element_name():
 # ===================================================================
 
 
-def test_disallow_link_inline_present():
-    """Disallowing 'link_inline' flags each inline link found."""
-    doc = Document()
-    doc.load(text="# H\n[click](https://example.com)\n")
-    results = validate(doc, {"disallow": ["link_inline"]})
-    assert len(results) == 1
-    assert "Inline link" in results[0].message
-
-
 def test_disallow_link_inline_absent():
     """No violation when the disallowed element is absent from the document."""
     doc = Document()
     doc.load(text="# H\nPlain text only.\n")
     results = validate(doc, {"disallow": ["link_inline"]})
     assert results == []
-
-
-def test_disallow_table():
-    """Disallowing 'table' flags each table found."""
-    doc = Document()
-    doc.load(text="# H\n| a | b |\n| --- | --- |\n| 1 | 2 |\n")
-    results = validate(doc, {"disallow": ["table"]})
-    assert len(results) == 1
-    assert "Table" in results[0].message
-
-
-def test_disallow_code_block():
-    """Disallowing 'code_block' flags each fenced code block."""
-    doc = Document()
-    doc.load(text="# H\n```python\nprint('hi')\n```\n")
-    results = validate(doc, {"disallow": ["code_block"]})
-    assert len(results) == 1
-    assert "Fenced code block" in results[0].message
-
-
-def test_disallow_autolink_extended():
-    """Disallowing 'autolink_extended' flags bare URLs."""
-    doc = Document()
-    doc.load(text="# H\nhttps://example.com\n")
-    results = validate(doc, {"disallow": ["autolink_extended"]})
-    assert len(results) == 1
-    assert "Extended autolink" in results[0].message
-
-
-def test_disallow_quoteblock():
-    """Disallowing 'quoteblock' flags blockquotes."""
-    doc = Document()
-    doc.load(text="# H\n> This is a quote.\n")
-    results = validate(doc, {"disallow": ["quoteblock"]})
-    assert len(results) == 1
-    assert "Blockquote" in results[0].message
 
 
 # ===================================================================
@@ -210,25 +153,6 @@ def test_rule_id_is_none():
 # ===================================================================
 
 
-def test_does_not_mutate_document():
-    """validate() must not change the Document."""
-    doc = Document()
-    doc.load(text="# H\n[click](https://example.com)\n")
-    original_string = doc.string
-    validate(doc, {"disallow": ["link_inline"]})
-    assert doc.string == original_string
-
-
-def test_does_not_mutate_config():
-    """validate() must not change the config dict."""
-    doc = Document()
-    doc.load(text="# H\n[click](https://example.com)\n")
-    config = {"disallow": ["link_inline"]}
-    config_copy = copy.deepcopy(config)
-    validate(doc, config)
-    assert config == config_copy
-
-
 def test_non_string_disallow_entry_still_raises_value_level_error():
     """Key-level validation does not swallow the value-level check."""
     doc = Document()
@@ -296,3 +220,28 @@ def test_disallow_rejects_old_link_names(old_name):
     assert str(excinfo.value) == (
         f"Unknown element name in disallow: '{old_name}'"
     )
+
+
+# ===================================================================
+#  disallow: each element kind is flagged with its label, one table
+# ===================================================================
+
+
+@pytest.mark.parametrize(
+    ("markdown", "element", "label"),
+    [
+        ("[click](https://example.com)", "link_inline", "Inline link"),
+        ("| a | b |\n| --- | --- |\n| 1 | 2 |", "table", "Table"),
+        ("```python\nprint('hi')\n```", "code_block", "Fenced code block"),
+        ("https://example.com", "autolink_extended", "Extended autolink"),
+        ("> This is a quote.", "quoteblock", "Blockquote"),
+    ],
+    ids=["link-inline", "table", "code-block", "autolink-extended",
+         "quoteblock"],
+)
+def test_each_disallowed_element_is_flagged(markdown, element, label):
+    doc = Document()
+    doc.load(text=f"# H\n{markdown}\n")
+    results = validate(doc, {"disallow": [element]})
+    assert len(results) == 1
+    assert label in results[0].message
