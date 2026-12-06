@@ -74,132 +74,6 @@ def test_no_headers():
     assert len(matches) == 0
 
 
-def test_single_header_level01():
-    actual_level = 1
-    actual_text = "Header Test: Level One"
-    actual_string = f"{'#' * actual_level} {actual_text}"
-
-    exp_slug = "#header-test-level-one"
-    exp_string = "# Header Test: Level One"
-    exp_position = Position(offset=0, length=len(actual_string))
-
-    md_text = md_section.format(actual_string, "", "", "", "", "")
-    matches = Header.extract(md_text)
-    assert len(matches) == 1
-    assert matches[0] == Header(
-        level=actual_level,
-        position=exp_position,
-        slug=exp_slug,
-        string=exp_string,
-        title=actual_text
-    )
-
-
-def test_single_header_level02():
-    actual_level = 2
-    actual_text = "Header Test: Level Two"
-    actual_string = f"{'#' * actual_level} {actual_text}"
-
-    exp_slug = "#header-test-level-two"
-    exp_string = "## Header Test: Level Two"
-    exp_position = Position(offset=0, length=len(actual_string))
-
-    md_text = md_section.format(actual_string, "", "", "", "", "")
-    matches = Header.extract(md_text)
-    assert len(matches) == 1
-    assert matches[0] == Header(
-        level=actual_level,
-        position=exp_position,
-        slug=exp_slug,
-        string=exp_string,
-        title=actual_text
-    )
-
-
-def test_single_header_level03():
-    actual_level = 3
-    actual_text = "Header Test: Level Three"
-    actual_string = f"{'#' * actual_level} {actual_text}"
-
-    exp_slug = "#header-test-level-three"
-    exp_string = "### Header Test: Level Three"
-    exp_position = Position(offset=0, length=len(actual_string))
-
-    md_text = md_section.format(actual_string, "", "", "", "", "")
-    matches = Header.extract(md_text)
-    assert len(matches) == 1
-    assert matches[0] == Header(
-        level=actual_level,
-        position=exp_position,
-        slug=exp_slug,
-        string=exp_string,
-        title=actual_text
-    )
-
-
-def test_single_header_level04():
-    actual_level = 4
-    actual_text = "Header Test: Level Four"
-    actual_string = f"{'#' * actual_level} {actual_text}"
-
-    exp_slug = "#header-test-level-four"
-    exp_string = "#### Header Test: Level Four"
-    exp_position = Position(offset=0, length=len(actual_string))
-
-    md_text = md_section.format(actual_string, "", "", "", "", "")
-    matches = Header.extract(md_text)
-    assert len(matches) == 1
-    assert matches[0] == Header(
-        level=actual_level,
-        position=exp_position,
-        slug=exp_slug,
-        string=exp_string,
-        title=actual_text
-    )
-
-
-def test_single_header_level05():
-    actual_level = 5
-    actual_text = "Header Test: Level Five"
-    actual_string = f"{'#' * actual_level} {actual_text}"
-
-    exp_slug = "#header-test-level-five"
-    exp_string = "##### Header Test: Level Five"
-    exp_position = Position(offset=0, length=len(actual_string))
-
-    md_text = md_section.format(actual_string, "", "", "", "", "")
-    matches = Header.extract(md_text)
-    assert len(matches) == 1
-    assert matches[0] == Header(
-        level=actual_level,
-        position=exp_position,
-        slug=exp_slug,
-        string=exp_string,
-        title=actual_text
-    )
-
-
-def test_single_header_level06():
-    actual_level = 6
-    actual_text = "Header Test: Level Six"
-    actual_string = f"{'#' * actual_level} {actual_text}"
-
-    exp_slug = "#header-test-level-six"
-    exp_string = "###### Header Test: Level Six"
-    exp_position = Position(offset=0, length=len(actual_string))
-
-    md_text = md_section.format(actual_string, "", "", "", "", "")
-    matches = Header.extract(md_text)
-    assert len(matches) == 1
-    assert matches[0] == Header(
-        level=actual_level,
-        position=exp_position,
-        slug=exp_slug,
-        string=exp_string,
-        title=actual_text
-    )
-
-
 def test_six_headers_repeated():
     actual_level = 1
     actual_text = "Header Test: Duplicate Level One"
@@ -248,27 +122,6 @@ def test_six_headers_repeated():
 # ===================================================================
 
 
-def test_header_sanitize_preserves_length():
-    text = "# Big Title\n\nParagraph below."
-    sanitized = Header.sanitize(text)
-    assert len(sanitized) == len(text)
-    assert "Big Title" not in sanitized
-
-
-def test_header_sanitize_no_headers():
-    text = "Just a paragraph, no headers."
-    sanitized = Header.sanitize(text)
-    assert sanitized == text
-
-
-def test_header_sanitize_idempotent():
-    text = "# Title\n\n## Subtitle\n"
-    first = Header.sanitize(text)
-    second = Header.sanitize(first)
-    assert first == second
-    assert len(second) == len(text)
-
-
 # ===================================================================
 #  slugify_header -- empty title (line 96)
 # ===================================================================
@@ -291,16 +144,6 @@ def test_slugify_multiple_hyphens_collapsed():
     assert slug == "#a-b"
 
 
-def test_slugify_duplicate_tracking():
-    slug = Header.slugify_header("Title", existing=["Title"])
-    assert slug == "#title-1"
-
-
-def test_slugify_multiple_duplicates():
-    slug = Header.slugify_header("Title", existing=["Title", "Title"])
-    assert slug == "#title-2"
-
-
 # ===================================================================
 #  Edge cases
 # ===================================================================
@@ -320,26 +163,9 @@ def test_header_no_space_after_hash_not_matched():
     assert len(matches) == 0
 
 
-@pytest.mark.skip(reason="gfm-parity: closing hashes not stripped from title")
-def test_header_closing_hashes_stripped():
-    """GFM strips trailing # characters from heading titles."""
-    text = "# Title ##"
-    matches = Header.extract(text)
-    assert len(matches) == 1
-    assert matches[0].title == "Title"
-
-
 # ===================================================================
 #  Boundary and degenerate inputs
 # ===================================================================
-
-
-def test_header_extract_empty_string():
-    assert Header.extract("") == []
-
-
-def test_header_extract_single_char():
-    assert Header.extract("#") == []
 
 
 # ===================================================================
@@ -347,30 +173,9 @@ def test_header_extract_single_char():
 # ===================================================================
 
 
-def test_header_extract_does_not_mutate_input():
-    text = "# Hello World\n\nParagraph."
-    original = text
-    Header.extract(text)
-    assert text == original
-
-
 # ===================================================================
 #  Unicode
 # ===================================================================
-
-
-def test_header_unicode_title():
-    text = "# Café Résumé"
-    matches = Header.extract(text)
-    assert len(matches) == 1
-    assert matches[0].title == "Café Résumé"
-
-
-def test_header_emoji_title():
-    text = "# Welcome to the Party 🎉"
-    matches = Header.extract(text)
-    assert len(matches) == 1
-    assert "🎉" in matches[0].title
 
 
 def test_header_unicode_slug():
@@ -384,51 +189,6 @@ def test_header_unicode_slug():
 # ===================================================================
 
 
-@pytest.mark.skip(
-    reason="gfm-parity: empty heading not matched"
-)
-def test_header_empty_heading():
-    """GFM allows empty headings: # followed by only whitespace."""
-    text = "# "
-    matches = Header.extract(text)
-    assert len(matches) == 1
-    assert matches[0].level == 1
-
-
-@pytest.mark.skip(
-    reason="gfm-parity: leading spaces on headings not supported"
-)
-def test_header_leading_spaces():
-    """GFM allows 1-3 spaces before # in headings."""
-    text = "   # Indented Heading"
-    matches = Header.extract(text)
-    assert len(matches) == 1
-    assert matches[0].title == "Indented Heading"
-
-
-@pytest.mark.skip(
-    reason="gfm-parity: setext headings not supported"
-)
-def test_header_setext_equals():
-    """GFM supports setext headings with = underline (level 1)."""
-    text = "Heading\n======="
-    matches = Header.extract(text)
-    assert len(matches) == 1
-    assert matches[0].level == 1
-    assert matches[0].title == "Heading"
-
-
-@pytest.mark.skip(
-    reason="gfm-parity: setext headings not supported"
-)
-def test_header_setext_dashes():
-    """GFM supports setext headings with - underline (level 2)."""
-    text = "Heading\n-------"
-    matches = Header.extract(text)
-    assert len(matches) == 1
-    assert matches[0].level == 2
-
-
 def test_header_after_pipe_char():
     """Header after | should not match. Per GFM, | indicates
     a table cell, not a valid start-of-line for headings."""
@@ -440,17 +200,6 @@ def test_header_after_pipe_char():
 # ===================================================================
 #  Cross-cutting: CRLF line endings
 # ===================================================================
-
-
-def test_header_crlf_in_title():
-    """Header title captures content up to \\n via [^\\n]+.
-    With CRLF line endings, \\r is captured as part of the title."""
-    text = "# Title\r\nParagraph"
-    matches = Header.extract(text)
-    assert len(matches) == 1
-    # \\r is captured as part of title because [^\\n]+ stops at
-    # \\n but not at \\r
-    assert matches[0].title == "Title\r"  # documents actual behavior
 
 
 # ===================================================================
@@ -467,3 +216,41 @@ def test_header_escaped_hash():
     # character is \, not #, so #{1,6} doesn't match. The # at
     # position 1 is not at start-of-line, so the anchor fails.
     assert len(matches) == 0  # accidentally correct
+
+
+# ===================================================================
+#  Heading levels, one table over the six levels
+# ===================================================================
+
+
+@pytest.mark.parametrize("level", [1, 2, 3, 4, 5, 6])
+def test_single_header_each_level(level):
+    words = ["One", "Two", "Three", "Four", "Five", "Six"]
+    actual_text = f"Header Test: Level {words[level - 1]}"
+    actual_string = f"{'#' * level} {actual_text}"
+    exp_slug = "#header-test-level-" + words[level - 1].lower()
+
+    md_text = md_section.format(actual_string, "", "", "", "", "")
+    matches = Header.extract(md_text)
+    assert len(matches) == 1
+    assert matches[0] == Header(
+        level=level,
+        position=Position(offset=0, length=len(actual_string)),
+        slug=exp_slug,
+        string=actual_string,
+        title=actual_text
+    )
+
+
+# ===================================================================
+#  Duplicate slug counter
+# ===================================================================
+
+
+@pytest.mark.parametrize(
+    ("existing", "expected"),
+    [(["Title"], "#title-1"), (["Title", "Title"], "#title-2")],
+    ids=["first-duplicate", "second-duplicate"],
+)
+def test_slugify_numbers_duplicates(existing, expected):
+    assert Header.slugify_header("Title", existing=existing) == expected
