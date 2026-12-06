@@ -22,21 +22,21 @@ tiredize parses a markdown document into typed elements, then runs up
 to three independent checks over them. The following diagram shows the
 flow:
 
-    document.md
-        |
-        v
-    parser (headers, sections, code, links, images,
-            tables, quotes, frontmatter)
-        |
-        v
-    +---------------------+----------------------+
-    | markdown schema     | frontmatter schema   | lint rules
-    | section structure   | field names, types,  | style and
-    | and ordering        | allowed values       | formatting
-    +---------------------+----------------------+
-        |
-        v
-    findings, one per line: file:line:col: [rule_id] message
+```mermaid
+flowchart TB
+  doc[document.md] --> parser["parser (headers, sections, code,
+  links, images, tables, quotes, frontmatter)"]
+  parser --> ms["markdown schema:
+  section structure and ordering"]
+  parser --> fs["frontmatter schema:
+  field names, types, allowed values"]
+  parser --> rules["lint rules:
+  style and formatting"]
+  ms --> out["findings, one per line:
+  file:line:col: #91;rule_id#93; message"]
+  fs --> out
+  rules --> out
+```
 
 Each check is driven by a YAML file you write. The markdown schema
 declares which sections a document must have, their heading levels,
