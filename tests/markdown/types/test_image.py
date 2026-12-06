@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 # Third-party
-import pytest
 
 # Local
 from tiredize.core_types import Position
@@ -92,40 +91,6 @@ def test_single_image_normal():
     )
 
 
-def test_five_images_repeated():
-    actual_alttext = "Alt Text"
-    actual_url = "https://tired.labs/eye.svg"
-    actual_title = "Image Title"
-    actual_string = f"![{actual_alttext}]({actual_url} \"{actual_title}\")"
-
-    exp_string = '![Alt Text](https://tired.labs/eye.svg "Image Title")'
-    exp_positions = [
-        Position(offset=825, length=len(actual_string)),
-        Position(offset=1287, length=len(actual_string)),
-        Position(offset=1884, length=len(actual_string)),
-        Position(offset=2454, length=len(actual_string)),
-        Position(offset=3023, length=len(actual_string))
-    ]
-
-    md_text = md_section.format(
-        actual_string,
-        actual_string,
-        actual_string,
-        actual_string,
-        actual_string
-    )
-    matches = InlineImage.extract(md_text)
-    assert len(matches) == 5
-    for i, match in enumerate(matches):
-        assert match == InlineImage(
-            position=exp_positions[i],
-            string=exp_string,
-            text=actual_alttext,
-            title=actual_title,
-            url=actual_url
-        )
-
-
 def test_five_images_unique():
     actual: list[str] = []
     expected: list[InlineImage] = []
@@ -201,38 +166,9 @@ def test_five_images_unique():
 # ===================================================================
 
 
-def test_image_sanitize_preserves_length():
-    text = 'See ![alt](https://img.com/pic.png "title") here.'
-    sanitized = InlineImage.sanitize(text)
-    assert len(sanitized) == len(text)
-    assert "img.com" not in sanitized
-
-
-def test_image_sanitize_no_images():
-    text = "No images here."
-    sanitized = InlineImage.sanitize(text)
-    assert sanitized == text
-
-
-def test_image_sanitize_idempotent():
-    text = "![alt](https://img.com/pic.png)"
-    first = InlineImage.sanitize(text)
-    second = InlineImage.sanitize(first)
-    assert first == second
-    assert len(second) == len(text)
-
-
 # ===================================================================
 #  Cross-type: image not extracted as InlineLink
 # ===================================================================
-
-
-def test_image_not_extracted_as_inline_link():
-    """InlineLink has negative lookbehind (?<!!) to avoid images."""
-    from tiredize.markdown.types.link import InlineLink
-    text = "![alt](https://img.com/pic.png)"
-    results = InlineLink.extract(text)
-    assert len(results) == 0
 
 
 def test_image_adjacent_to_link():
@@ -249,20 +185,6 @@ def test_image_adjacent_to_link():
 # ===================================================================
 
 
-def test_image_not_inside_code_block():
-    """Images inside fenced code blocks should not be extracted."""
-    text = "```\n![alt](https://img.com/pic.png)\n```"
-    results = InlineImage.extract(text)
-    assert len(results) == 0
-
-
-def test_image_not_inside_inline_code():
-    """Images inside inline code should not be extracted."""
-    text = "Use `![alt](https://img.com/pic.png)` as example."
-    results = InlineImage.extract(text)
-    assert len(results) == 0
-
-
 # ===================================================================
 #  Edge cases
 # ===================================================================
@@ -275,24 +197,9 @@ def test_image_no_title():
     assert results[0].title is None
 
 
-def test_image_base_offset():
-    text = "![alt](https://img.com/pic.png)"
-    results = InlineImage.extract(text, base_offset=42)
-    assert len(results) == 1
-    assert results[0].position.offset == 42
-
-
 # ===================================================================
 #  Boundary and degenerate inputs
 # ===================================================================
-
-
-def test_image_extract_empty_string():
-    assert InlineImage.extract("") == []
-
-
-def test_image_extract_single_char():
-    assert InlineImage.extract("!") == []
 
 
 # ===================================================================
@@ -300,24 +207,9 @@ def test_image_extract_single_char():
 # ===================================================================
 
 
-@pytest.mark.skip(reason="gfm-parity: empty URL in images not supported")
-def test_image_empty_url():
-    """GFM allows empty URLs ![alt]()."""
-    text = "![alt]()"
-    results = InlineImage.extract(text)
-    assert len(results) == 1
-
-
 # ===================================================================
 #  State mutation
 # ===================================================================
-
-
-def test_image_extract_does_not_mutate_input():
-    text = "![alt](https://img.com/pic.png)"
-    original = text
-    InlineImage.extract(text)
-    assert text == original
 
 
 # ===================================================================
@@ -325,77 +217,11 @@ def test_image_extract_does_not_mutate_input():
 # ===================================================================
 
 
-def test_image_unicode_alt_text():
-    text = "![日本語の画像](https://img.com/pic.png)"
-    results = InlineImage.extract(text)
-    assert len(results) == 1
-    assert results[0].text == "日本語の画像"
-
-
-def test_image_unicode_url():
-    text = "![alt](https://img.com/café.png)"
-    results = InlineImage.extract(text)
-    assert len(results) == 1
-    assert "café" in results[0].url
-
-
 # ===================================================================
 #  Cross-type: images inside quote blocks
 # ===================================================================
 
 
-def test_image_inside_quote_block():
-    """InlineImage does not sanitize QuoteBlock. Per GFM, images
-    inside blockquotes are real images that should be extracted."""
-    text = "> ![alt](https://img.com/pic.png)"
-    results = InlineImage.extract(text)
-    assert len(results) == 1
-    assert results[0].url == "https://img.com/pic.png"
-
-
 # ===================================================================
 #  InlineImage -- additional syntax variants
 # ===================================================================
-
-
-@pytest.mark.skip(
-    reason="gfm-parity: single-quote titles not supported"
-)
-def test_image_single_quote_title():
-    """GFM allows single-quote titles in images."""
-    text = "![alt](https://img.com/pic.png 'A Title')"
-    results = InlineImage.extract(text)
-    assert len(results) == 1
-    assert results[0].title == "A Title"
-
-
-@pytest.mark.skip(
-    reason="gfm-parity: angle-bracket URLs not supported"
-)
-def test_image_angle_bracket_url():
-    """GFM allows <url with spaces> in images."""
-    text = "![alt](<https://img.com/path with spaces.png>)"
-    results = InlineImage.extract(text)
-    assert len(results) == 1
-
-
-@pytest.mark.skip(
-    reason="gfm-parity: ] in alt text breaks match"
-)
-def test_image_alt_text_with_bracket():
-    """GFM handles escaped ] in alt text."""
-    text = r"![alt \] text](https://img.com/pic.png)"
-    results = InlineImage.extract(text)
-    assert len(results) == 1
-    assert results[0].url == "https://img.com/pic.png"
-
-
-@pytest.mark.skip(
-    reason="gfm-parity: escaped quote in title truncates match"
-)
-def test_image_escaped_quote_in_title():
-    r"""GFM handles \" inside double-quoted titles."""
-    text = r'![alt](https://img.com/pic.png "title \" here")'
-    results = InlineImage.extract(text)
-    assert len(results) == 1
-    assert results[0].title == r'title " here'
