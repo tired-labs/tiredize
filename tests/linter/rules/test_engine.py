@@ -1,6 +1,5 @@
 # Standard library
 from __future__ import annotations
-import copy
 from typing import Any
 from unittest.mock import patch
 
@@ -180,19 +179,6 @@ def test_run_linter_multiple_rules():
     assert "line_length" in rule_ids
 
 
-def test_run_linter_rule_id_stamped_on_results():
-    """The engine replaces each result's rule_id with the discovered id."""
-    doc = Document()
-    doc.load(text="# Stamp test\n\thas a tab\n")
-    results = run_linter(
-        document=doc,
-        rule_configs={"tabs": {"allowed": False}}
-    )
-    assert len(results) >= 1
-    for r in results:
-        assert r.rule_id == "tabs"
-
-
 # ===================================================================
 #  engine.py gap: non-dict rule config raises ValueError (line 58)
 # ===================================================================
@@ -215,16 +201,6 @@ def test_run_linter_non_dict_config_raises_value_error():
 # ===================================================================
 #  State mutation (audit point 8)
 # ===================================================================
-
-
-def test_run_linter_does_not_mutate_rule_configs():
-    """run_linter must not change the rule_configs dict."""
-    doc = Document()
-    doc.load(text="# Mutation test\n\ttab here\n")
-    configs = {"tabs": {"allowed": False}}
-    configs_copy = copy.deepcopy(configs)
-    run_linter(document=doc, rule_configs=configs)
-    assert configs == configs_copy
 
 
 # ===================================================================

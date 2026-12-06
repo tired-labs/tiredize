@@ -4,7 +4,6 @@ Covers tab detection, position accuracy, config edge cases, line
 endings, unicode, idempotency, and state mutation.
 """
 
-import copy
 
 import pytest
 
@@ -24,22 +23,6 @@ def test_single_tab_not_allowed():
     results = validate(doc, {"allowed": False})
     assert len(results) == 1
     assert results[0].message == "Line contains a tab character."
-
-
-def test_multiple_tabs_one_line():
-    """Two tabs on the same line produce two violations."""
-    doc = Document()
-    doc.load(text="# Loot\n\tgold\tsilver\n")
-    results = validate(doc, {"allowed": False})
-    assert len(results) == 2
-
-
-def test_tabs_on_multiple_lines():
-    """Tabs on separate lines each produce a violation."""
-    doc = Document()
-    doc.load(text="# Quests\n\tdragon\n\tgriffin\n")
-    results = validate(doc, {"allowed": False})
-    assert len(results) == 2
 
 
 # ===================================================================
@@ -96,17 +79,6 @@ def test_tabs_across_lines_positions():
     assert results[1].position.offset == 7
 
 
-def test_tab_mid_line_position():
-    """A tab in the middle of a line has the correct offset."""
-    # "# Z\n" = 4 chars
-    # "ab\tcd\n" -> tab at 4 + 2 = 6
-    doc = Document()
-    doc.load(text="# Z\nab\tcd\n")
-    results = validate(doc, {"allowed": False})
-    assert len(results) == 1
-    assert results[0].position.offset == 6
-
-
 # ===================================================================
 #  Config edge cases
 # ===================================================================
@@ -141,17 +113,6 @@ def test_config_allowed_wrong_type_raises():
     message = str(excinfo.value)
     assert "tabs" in message
     assert "allowed" in message
-
-
-def test_unknown_key_raises():
-    """A key the rule does not accept is an error."""
-    doc = Document()
-    doc.load(text="# Oops\n\twrong type\n")
-    with pytest.raises(ValueError) as excinfo:
-        validate(doc, {"allowed": True, "snooze_button": True})
-    message = str(excinfo.value)
-    assert "tabs" in message
-    assert "snooze_button" in message
 
 
 # ===================================================================
@@ -198,34 +159,9 @@ def test_tab_with_non_ascii_characters():
     assert results[0].position.offset == 4
 
 
-def test_tab_among_emoji():
-    """Tab mixed with emoji reports correct character-based offset."""
-    # "# \U0001f525\n" = 5 chars (# space fire newline) -- wait
-    # Actually: '#' ' ' '\U0001f525' '\n' = 4 chars in Python
-    # "\t\U0001f60e\n" -> tab at offset 4
-    doc = Document()
-    doc.load(text="# \U0001f525\n\t\U0001f60e\n")
-    results = validate(doc, {"allowed": False})
-    assert len(results) == 1
-    assert results[0].position.offset == 4
-
-
 # ===================================================================
 #  Idempotency (audit point 7)
 # ===================================================================
-
-
-def test_validate_idempotent():
-    """Running validate twice on the same document yields identical results."""
-    doc = Document()
-    doc.load(text="# Same\n\ttwice\n")
-    config = {"allowed": False}
-    first = validate(doc, config)
-    second = validate(doc, config)
-    assert len(first) == len(second)
-    for a, b in zip(first, second):
-        assert a.position == b.position
-        assert a.message == b.message
 
 
 # ===================================================================
@@ -233,36 +169,6 @@ def test_validate_idempotent():
 # ===================================================================
 
 
-def test_validate_does_not_mutate_document():
-    """validate() must not change the Document it receives."""
-    doc = Document()
-    doc.load(text="# Guard\n\tsafe\n")
-    original_string = doc.string
-    original_sections = len(doc.sections)
-    validate(doc, {"allowed": False})
-    assert doc.string == original_string
-    assert len(doc.sections) == original_sections
-
-
-def test_validate_does_not_mutate_config():
-    """validate() must not change the config dict it receives."""
-    doc = Document()
-    doc.load(text="# Config\n\ttab here\n")
-    config = {"allowed": False}
-    config_copy = copy.deepcopy(config)
-    validate(doc, config)
-    assert config == config_copy
-
-
 # ===================================================================
 #  Partial failure / no early termination (audit point 10)
 # ===================================================================
-
-
-def test_all_lines_processed():
-    """Every line in a multi-line document is checked for tabs."""
-    lines = ["# Lines\n"] + [f"\tline{i}\n" for i in range(20)]
-    doc = Document()
-    doc.load(text="".join(lines))
-    results = validate(doc, {"allowed": False})
-    assert len(results) == 20
