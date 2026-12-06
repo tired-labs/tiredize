@@ -20,7 +20,9 @@ class ReferenceDefinition:
 
     RE_REFERENCE_DEFINITION = r"""
         (?:(?<=\n)|(?:^))\[        # Start of line (zero-width)
-        (?P<text>[^]]*?)           # Capture the link text
+        (?P<text>(?:\\.|[^\]\\])*?) # Link label: escaped chars or
+                                   # anything but ] and backslash
+                                   # (GFM allows \[ and \] in labels)
         \]:\s+                     # Closing bracket, colon, leading spaces
         (?P<url>\S*[#\.\/]+\S*)    # Capture the URL
         \s*?                       # Optional whitespace
