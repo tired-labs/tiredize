@@ -84,4 +84,7 @@ so quoted material is not held to the rules of the surrounding prose.
 ## Related
 
 - [About version numbers](versioning.md)
-- The how-to guides land in `docs/how-to/` as they are written.
+- [Install tiredize](../how-to/install.md)
+- [Write a markdown schema](../how-to/write-a-markdown-schema.md)
+- [Write a frontmatter schema](../how-to/write-a-frontmatter-schema.md)
+- [Configure the lint rules](../how-to/configure-lint-rules.md)
