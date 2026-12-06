@@ -580,3 +580,20 @@ def test_image_reference_label_with_bracket():
     text = r"![alt][ref \] name]"
     results = ImageReference.extract(text)
     assert len(results) == 1
+
+
+# --- Escaped brackets in reference definition labels (issue #49) ---
+
+
+def test_reference_definition_label_with_escaped_brackets():
+    """GFM allows backslash-escaped brackets in a link label."""
+    text = (
+        "[\\[MS-SFU\\] Service for User and Constrained Delegation]: "
+        "https://learn.microsoft.com/en-us/openspecs/ms-sfu/3bff5864\n"
+    )
+    results = ReferenceDefinition.extract(text)
+    assert len(results) == 1
+    assert results[0].text == (
+        "\\[MS-SFU\\] Service for User and Constrained Delegation"
+    )
+    assert results[0].url.startswith("https://learn.microsoft.com/")
