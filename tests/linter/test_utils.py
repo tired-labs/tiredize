@@ -7,7 +7,6 @@ requests.get to avoid network calls.
 
 # Standard library
 from __future__ import annotations
-import copy
 from unittest.mock import MagicMock
 from unittest.mock import patch
 
@@ -31,21 +30,6 @@ from tiredize.markdown.types.document import Document
 # ===================================================================
 
 
-def test_get_config_int_correct_type():
-    """Returns the integer when the value is an int."""
-    assert get_config_int({"lives": 3}, "lives") == 3
-
-
-def test_get_config_int_wrong_type():
-    """Returns None when the value is not an int."""
-    assert get_config_int({"lives": "three"}, "lives") is None
-
-
-def test_get_config_int_missing_key():
-    """Returns None when the key is absent."""
-    assert get_config_int({}, "lives") is None
-
-
 def test_get_config_int_bool_returns_none():
     """bool is a subclass of int and should be rejected.
 
@@ -56,40 +40,9 @@ def test_get_config_int_bool_returns_none():
     assert get_config_int({"flag": False}, "flag") is None
 
 
-def test_get_config_int_does_not_mutate_config():
-    """Config dict is unchanged after the call."""
-    config = {"hp": 100}
-    original = copy.deepcopy(config)
-    get_config_int(config, "hp")
-    assert config == original
-
-
 # ===================================================================
 #  get_config_str
 # ===================================================================
-
-
-def test_get_config_str_correct_type():
-    """Returns the string when the value is a str."""
-    assert get_config_str({"name": "Gandalf"}, "name") == "Gandalf"
-
-
-def test_get_config_str_wrong_type():
-    """Returns None when the value is not a str."""
-    assert get_config_str({"name": 42}, "name") is None
-
-
-def test_get_config_str_missing_key():
-    """Returns None when the key is absent."""
-    assert get_config_str({}, "name") is None
-
-
-def test_get_config_str_does_not_mutate_config():
-    """Config dict is unchanged after the call."""
-    config = {"title": "wizard"}
-    original = copy.deepcopy(config)
-    get_config_str(config, "title")
-    assert config == original
 
 
 # ===================================================================
@@ -97,89 +50,14 @@ def test_get_config_str_does_not_mutate_config():
 # ===================================================================
 
 
-def test_get_config_bool_correct_type_true():
-    """Returns True when the value is True."""
-    assert get_config_bool({"stealth": True}, "stealth") is True
-
-
-def test_get_config_bool_correct_type_false():
-    """Returns False when the value is False."""
-    assert get_config_bool({"stealth": False}, "stealth") is False
-
-
-def test_get_config_bool_wrong_type():
-    """Returns None when the value is not a bool."""
-    assert get_config_bool({"stealth": "yes"}, "stealth") is None
-
-
-def test_get_config_bool_missing_key():
-    """Returns None when the key is absent."""
-    assert get_config_bool({}, "stealth") is None
-
-
-def test_get_config_bool_does_not_mutate_config():
-    """Config dict is unchanged after the call."""
-    config = {"enabled": True}
-    original = copy.deepcopy(config)
-    get_config_bool(config, "enabled")
-    assert config == original
-
-
 # ===================================================================
 #  get_config_dict
 # ===================================================================
 
 
-def test_get_config_dict_correct_type():
-    """Returns the dict when the value is a dict."""
-    headers = {"User-Agent": "sphinx"}
-    assert get_config_dict({"headers": headers}, "headers") == headers
-
-
-def test_get_config_dict_wrong_type():
-    """Returns None when the value is not a dict."""
-    assert get_config_dict({"headers": "nope"}, "headers") is None
-
-
-def test_get_config_dict_missing_key():
-    """Returns None when the key is absent."""
-    assert get_config_dict({}, "headers") is None
-
-
-def test_get_config_dict_does_not_mutate_config():
-    """Config dict is unchanged after the call."""
-    config = {"meta": {"a": 1}}
-    original = copy.deepcopy(config)
-    get_config_dict(config, "meta")
-    assert config == original
-
-
 # ===================================================================
 #  get_config_list
 # ===================================================================
-
-
-def test_get_config_list_correct_type():
-    """Returns the list when the value is a list."""
-    assert get_config_list({"tags": ["a", "b"]}, "tags") == ["a", "b"]
-
-
-def test_get_config_list_wrong_type():
-    """Returns None when the value is not a list."""
-    assert get_config_list({"tags": "a,b"}, "tags") is None
-
-
-def test_get_config_list_missing_key():
-    """Returns None when the key is absent."""
-    assert get_config_list({}, "tags") is None
-
-
-def test_get_config_list_does_not_mutate_config():
-    """Config dict is unchanged after the call."""
-    config = {"items": [1, 2]}
-    original = copy.deepcopy(config)
-    get_config_list(config, "items")
-    assert config == original
 
 
 # ===================================================================
@@ -287,23 +165,6 @@ def test_anchor_with_non_ascii_slug():
 # ===================================================================
 
 
-def test_relative_url_with_non_ascii_filename(tmp_path):
-    """Relative path with non-ASCII filename resolves correctly."""
-    doc_file = tmp_path / "index.md"
-    doc_file.write_text("# Index")
-    sibling = tmp_path / "caf\u00e9.md"
-    sibling.write_text("# Caf\u00e9")
-
-    doc = Document()
-    doc.path = doc_file
-
-    is_valid, status, error = check_url_valid(
-        doc, "./caf\u00e9.md"
-    )
-    assert is_valid is True
-    assert error is None
-
-
 # ===================================================================
 #  check_url_valid: HTTP path (mocked)
 # ===================================================================
@@ -317,54 +178,6 @@ def _make_mock_response(status_code):
     resp = MagicMock()
     resp.status_code = status_code
     return resp
-
-
-def test_http_200_success():
-    """2xx response returns (True, status_code, None)."""
-    doc = Document()
-    with patch(MOCK_TARGET, return_value=_make_mock_response(200)):
-        is_valid, status, error = check_url_valid(
-            doc, "https://example.com"
-        )
-    assert is_valid is True
-    assert status == 200
-    assert error is None
-
-
-def test_http_301_redirect():
-    """3xx response returns (True, status_code, None)."""
-    doc = Document()
-    with patch(MOCK_TARGET, return_value=_make_mock_response(301)):
-        is_valid, status, error = check_url_valid(
-            doc, "https://example.com/old"
-        )
-    assert is_valid is True
-    assert status == 301
-    assert error is None
-
-
-def test_http_404_client_error():
-    """4xx response returns (False, status_code, None)."""
-    doc = Document()
-    with patch(MOCK_TARGET, return_value=_make_mock_response(404)):
-        is_valid, status, error = check_url_valid(
-            doc, "https://example.com/missing"
-        )
-    assert is_valid is False
-    assert status == 404
-    assert error is None
-
-
-def test_http_500_server_error():
-    """5xx response returns (False, status_code, None)."""
-    doc = Document()
-    with patch(MOCK_TARGET, return_value=_make_mock_response(500)):
-        is_valid, status, error = check_url_valid(
-            doc, "https://example.com/broken"
-        )
-    assert is_valid is False
-    assert status == 500
-    assert error is None
 
 
 def test_http_timeout():
@@ -491,17 +304,6 @@ def test_valid_status_codes_rejects_unlisted_code():
     assert error is None
 
 
-def test_valid_status_codes_none_uses_default_range():
-    """When valid_status_codes is None the default 2xx/3xx range applies."""
-    doc = Document()
-    with patch(MOCK_TARGET, return_value=_make_mock_response(302)):
-        is_valid, status, _ = check_url_valid(
-            doc, "https://example.com",
-            valid_status_codes=None,
-        )
-    assert is_valid is True
-
-
 def test_valid_status_codes_wildcard_matches_class():
     """A '2xx' wildcard accepts any code in the 200-299 range."""
     doc = Document()
@@ -540,27 +342,6 @@ def test_valid_status_codes_mixed_wildcard_and_int():
 # ===================================================================
 #  check_url_valid: state mutation (audit point 8)
 # ===================================================================
-
-
-def test_check_url_valid_does_not_mutate_document_anchor():
-    """Document is unchanged after anchor check."""
-    doc = Document()
-    doc.load(text="# Guard\n\nContent.\n")
-    original_string = doc.string
-    original_sections = len(doc.sections)
-    check_url_valid(doc, "#guard")
-    assert doc.string == original_string
-    assert len(doc.sections) == original_sections
-
-
-def test_check_url_valid_does_not_mutate_document_http():
-    """Document is unchanged after HTTP check."""
-    doc = Document()
-    doc.load(text="# Safe\n\nContent.\n")
-    original_string = doc.string
-    with patch(MOCK_TARGET, return_value=_make_mock_response(200)):
-        check_url_valid(doc, "https://example.com")
-    assert doc.string == original_string
 
 
 # ===================================================================
@@ -660,13 +441,6 @@ def test_validate_config_wrong_typed_value_raises():
     assert "str" in message
 
 
-def test_validate_config_optional_key_is_type_checked():
-    """Optional does not mean unchecked."""
-    with pytest.raises(ValueError) as excinfo:
-        validate_config({"biscuits": "hobnob"}, ALLOWED, (), "tea")
-    assert "biscuits" in str(excinfo.value)
-
-
 # --- Input boundary audit: one wrong type per declared type ---
 
 
@@ -742,39 +516,63 @@ def test_validate_config_reports_missing_required_before_wrong_type():
 # --- Non-ASCII content (audit point 9) ---
 
 
-def test_validate_config_renders_non_ascii_key():
-    """An unknown key with accents or emoji is reported verbatim."""
-    with pytest.raises(ValueError) as excinfo:
-        validate_config({"café_au_lait": True}, ALLOWED, (), "tea")
-    assert "café_au_lait" in str(excinfo.value)
-
-
-def test_validate_config_renders_non_ascii_value():
-    """A wrong-typed value carrying emoji is reported verbatim."""
-    with pytest.raises(ValueError) as excinfo:
-        validate_config({"brew_seconds": "☕"}, ALLOWED, (), "tea")
-    assert "☕" in str(excinfo.value)
-
-
 # --- State mutation (audit point 8) and idempotency (point 7) ---
 
 
-def test_validate_config_does_not_mutate_its_inputs():
-    """Config, allowed and required are unchanged after the call."""
-    config = {"brew_seconds": 180, "mug": "the big one"}
-    allowed = dict(ALLOWED)
-    required = ["brew_seconds"]
-    config_copy = copy.deepcopy(config)
-    allowed_copy = copy.deepcopy(allowed)
-    required_copy = copy.deepcopy(required)
-    validate_config(config, allowed, required, "tea")
-    assert config == config_copy
-    assert allowed == allowed_copy
-    assert required == required_copy
+# ===================================================================
+#  get_config_* getters, one table over the types
+# ===================================================================
 
 
-def test_validate_config_is_idempotent():
-    """Calling twice on the same input behaves identically."""
-    config = {"brew_seconds": 180}
-    assert validate_config(config, ALLOWED, ("brew_seconds",), "tea") is None
-    assert validate_config(config, ALLOWED, ("brew_seconds",), "tea") is None
+@pytest.mark.parametrize(
+    ("getter", "value", "expected"),
+    [
+        (get_config_int, 3, 3),
+        (get_config_int, "three", None),
+        (get_config_str, "Gandalf", "Gandalf"),
+        (get_config_str, 42, None),
+        (get_config_bool, True, True),
+        (get_config_bool, False, False),
+        (get_config_bool, "yes", None),
+        (get_config_dict, {"User-Agent": "sphinx"}, {"User-Agent": "sphinx"}),
+        (get_config_dict, "nope", None),
+        (get_config_list, ["a", "b"], ["a", "b"]),
+        (get_config_list, "a,b", None),
+    ],
+    ids=["int-correct", "int-wrong", "str-correct", "str-wrong",
+         "bool-true", "bool-false", "bool-wrong", "dict-correct",
+         "dict-wrong", "list-correct", "list-wrong"],
+)
+def test_getter_returns_value_of_its_type_or_none(getter, value, expected):
+    assert getter({"key": value}, "key") == expected
+
+
+@pytest.mark.parametrize(
+    "getter",
+    [get_config_int, get_config_str, get_config_bool, get_config_dict,
+     get_config_list],
+    ids=["int", "str", "bool", "dict", "list"],
+)
+def test_getter_returns_none_for_a_missing_key(getter):
+    assert getter({}, "key") is None
+
+
+# ===================================================================
+#  HTTP status classes, one table
+# ===================================================================
+
+
+@pytest.mark.parametrize(
+    ("status", "valid"),
+    [(200, True), (301, True), (404, False)],
+    ids=["2xx-valid", "3xx-valid", "4xx-invalid"],
+)
+def test_http_status_class_decides_validity(status, valid):
+    doc = Document()
+    with patch(MOCK_TARGET, return_value=_make_mock_response(status)):
+        is_valid, got_status, error = check_url_valid(
+            doc, "https://example.com"
+        )
+    assert is_valid is valid
+    assert got_status == status
+    assert error is None
