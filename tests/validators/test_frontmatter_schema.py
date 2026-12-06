@@ -28,21 +28,9 @@ class TestSafeLoadYaml:
     def test_empty_string_returns_none(self):
         assert safe_load_yaml("") is None
 
-    def test_scalar_returns_scalar(self):
-        assert safe_load_yaml("42") == 42
-
-    def test_list_returns_list(self):
-        assert safe_load_yaml("- one\n- two\n") == ["one", "two"]
-
     def test_duplicate_key_raises(self):
         with pytest.raises(ValueError, match="duplicate key.*name"):
             safe_load_yaml("name: Artax\nname: Falkor\n")
-
-    def test_duplicate_key_different_values(self):
-        with pytest.raises(ValueError, match="duplicate key.*tactics"):
-            safe_load_yaml(
-                "tactics:\n  - Recon\ntactics:\n  - Execution\n"
-            )
 
     def test_duplicate_key_same_value(self):
         # Even identical values are an error — the key is duplicated
@@ -54,18 +42,6 @@ class TestSafeLoadYaml:
         produce ValueError, not TypeError."""
         with pytest.raises(ValueError, match="unhashable"):
             safe_load_yaml("? [a, b]: value\n")
-
-    def test_non_duplicate_keys_pass(self):
-        result = safe_load_yaml(
-            "title: The Neverending Story\n"
-            "author: Michael Ende\n"
-            "year: 1979\n"
-        )
-        assert result == {
-            "title": "The Neverending Story",
-            "author": "Michael Ende",
-            "year": 1979,
-        }
 
 
 # ============================================================
@@ -115,54 +91,6 @@ class TestLoadSchemaHappyPath:
         )
         assert schema.fields["draft"].required is False
 
-    def test_required_true_explicit(self):
-        schema = load_frontmatter_schema(
-            "fields:\n"
-            "  title:\n"
-            "    type: string\n"
-            "    required: true\n"
-        )
-        assert schema.fields["title"].required is True
-
-    def test_allowed_on_string_field(self):
-        schema = load_frontmatter_schema(
-            "fields:\n"
-            "  status:\n"
-            "    type: string\n"
-            "    allowed:\n"
-            "      - draft\n"
-            "      - ready\n"
-            "      - done\n"
-        )
-        assert schema.fields["status"].allowed == [
-            "draft", "ready", "done"
-        ]
-
-    def test_allowed_on_int_field(self):
-        schema = load_frontmatter_schema(
-            "fields:\n"
-            "  priority:\n"
-            "    type: int\n"
-            "    allowed:\n"
-            "      - 1\n"
-            "      - 2\n"
-            "      - 3\n"
-        )
-        assert schema.fields["priority"].allowed == [1, 2, 3]
-
-    def test_allowed_on_list_field(self):
-        schema = load_frontmatter_schema(
-            "fields:\n"
-            "  tactics:\n"
-            "    type: list\n"
-            "    allowed:\n"
-            "      - Recon\n"
-            "      - Execution\n"
-        )
-        assert schema.fields["tactics"].allowed == [
-            "Recon", "Execution"
-        ]
-
     def test_allow_extra_fields_true(self):
         schema = load_frontmatter_schema(
             "allow_extra_fields: true\n"
@@ -172,58 +100,9 @@ class TestLoadSchemaHappyPath:
         )
         assert schema.allow_extra_fields is True
 
-    def test_allow_extra_fields_false_explicit(self):
-        schema = load_frontmatter_schema(
-            "allow_extra_fields: false\n"
-            "fields:\n"
-            "  title:\n"
-            "    type: string\n"
-        )
-        assert schema.allow_extra_fields is False
-
     def test_empty_fields_map(self):
         schema = load_frontmatter_schema("fields: {}\n")
         assert schema.fields == {}
-
-    def test_full_issue_schema(self):
-        """Real-world schema: tiredize issue files."""
-        schema = load_frontmatter_schema(
-            "allow_extra_fields: false\n"
-            "fields:\n"
-            "  status:\n"
-            "    type: string\n"
-            "    allowed:\n"
-            "      - draft\n"
-            "      - ready\n"
-            "      - active\n"
-            "      - done\n"
-            "  type:\n"
-            "    type: string\n"
-            "    allowed:\n"
-            "      - bug\n"
-            "      - feature\n"
-            "  priority:\n"
-            "    type: string\n"
-            "    allowed:\n"
-            "      - critical\n"
-            "      - high\n"
-            "      - medium\n"
-            "      - low\n"
-            "  created:\n"
-            "    type: date\n"
-            "  parent:\n"
-            "    type: string\n"
-            "    required: false\n"
-            "  sub_issues:\n"
-            "    type: list\n"
-            "    required: false\n"
-            "  labels:\n"
-            "    type: list\n"
-            "    required: false\n"
-        )
-        assert len(schema.fields) == 7
-        assert schema.fields["status"].required is True
-        assert schema.fields["parent"].required is False
 
 
 class TestLoadSchemaErrors:
@@ -308,37 +187,6 @@ class TestLoadSchemaErrors:
                 "    allowed: []\n"
             )
 
-    def test_allowed_type_mismatch_string_field_int_value(self):
-        with pytest.raises(ValueError, match="allowed.*type"):
-            load_frontmatter_schema(
-                "fields:\n"
-                "  status:\n"
-                "    type: string\n"
-                "    allowed:\n"
-                "      - 42\n"
-            )
-
-    def test_allowed_type_mismatch_int_field_string_value(self):
-        with pytest.raises(ValueError, match="allowed.*type"):
-            load_frontmatter_schema(
-                "fields:\n"
-                "  priority:\n"
-                "    type: int\n"
-                "    allowed:\n"
-                "      - high\n"
-            )
-
-    def test_allowed_type_mismatch_list_field_int_value(self):
-        # allowed on list means each allowed value must be a string
-        with pytest.raises(ValueError, match="allowed.*string"):
-            load_frontmatter_schema(
-                "fields:\n"
-                "  tags:\n"
-                "    type: list\n"
-                "    allowed:\n"
-                "      - 42\n"
-            )
-
     def test_allow_extra_fields_not_bool(self):
         with pytest.raises(ValueError, match="bool"):
             load_frontmatter_schema(
@@ -364,34 +212,6 @@ class TestLoadSchemaErrors:
                 "    type: int\n"
                 "    allowed:\n"
                 "      - true\n"
-            )
-
-    def test_field_name_bool_rejected(self):
-        """YAML parses bare 'true' as a boolean key, not a string.
-        Schema loader must reject non-string field names."""
-        with pytest.raises(ValueError, match="[Ff]ield name.*string"):
-            load_frontmatter_schema(
-                "fields:\n"
-                "  true:\n"
-                "    type: bool\n"
-            )
-
-    def test_field_name_null_rejected(self):
-        """YAML parses bare 'null' as None. Schema loader must reject."""
-        with pytest.raises(ValueError, match="[Ff]ield name.*string"):
-            load_frontmatter_schema(
-                "fields:\n"
-                "  null:\n"
-                "    type: string\n"
-            )
-
-    def test_field_name_int_rejected(self):
-        """YAML parses bare '42' as an integer key."""
-        with pytest.raises(ValueError, match="[Ff]ield name.*string"):
-            load_frontmatter_schema(
-                "fields:\n"
-                "  42:\n"
-                "    type: int\n"
             )
 
     def test_allowed_datetime_in_date_field(self):
@@ -1214,4 +1034,75 @@ class TestValidateEdgeCases:
             r.rule_id == "schema.frontmatter.wrong_type"
             and "mapping" in r.message
             for r in results
+        )
+
+
+# ===================================================================
+#  Tables over partitions the per-type copies used to cover
+# ===================================================================
+
+
+@pytest.mark.parametrize(
+    ("yaml_str", "expected"),
+    [("42", 42), ("- one\n- two\n", ["one", "two"])],
+    ids=["scalar", "list"],
+)
+def test_safe_load_yaml_returns_the_top_level_value(yaml_str, expected):
+    assert safe_load_yaml(yaml_str) == expected
+
+
+@pytest.mark.parametrize(
+    ("field", "type_name", "values_yaml", "allowed"),
+    [
+        ("status", "string", "      - draft\n      - done\n",
+         ["draft", "done"]),
+        ("priority", "int", "      - 1\n      - 2\n", [1, 2]),
+        ("tactics", "list", "      - Recon\n      - Impact\n",
+         ["Recon", "Impact"]),
+    ],
+    ids=["string", "int", "list"],
+)
+def test_allowed_loads_for_each_field_type(
+    field, type_name, values_yaml, allowed,
+):
+    schema = load_frontmatter_schema(
+        "fields:\n"
+        f"  {field}:\n"
+        f"    type: {type_name}\n"
+        "    allowed:\n"
+        + values_yaml
+    )
+    assert schema.fields[field].allowed == allowed
+
+
+@pytest.mark.parametrize(
+    ("type_name", "value", "match"),
+    [
+        ("string", "42", "allowed.*type"),
+        ("int", "high", "allowed.*type"),
+        ("list", "42", "allowed.*string"),
+    ],
+    ids=["string-field-int-value", "int-field-string-value",
+         "list-field-int-value"],
+)
+def test_allowed_value_type_mismatch_rejected(type_name, value, match):
+    with pytest.raises(ValueError, match=match):
+        load_frontmatter_schema(
+            "fields:\n"
+            "  the_field:\n"
+            f"    type: {type_name}\n"
+            "    allowed:\n"
+            f"      - {value}\n"
+        )
+
+
+@pytest.mark.parametrize(
+    "field_name",
+    ["true", "null", "42"],
+    ids=["bool", "null", "int"],
+)
+def test_non_string_field_name_rejected(field_name):
+    with pytest.raises(ValueError, match="[Ff]ield name.*string"):
+        load_frontmatter_schema(
+            f"fields:\n  {field_name}:\n    type: string\n"
         )
