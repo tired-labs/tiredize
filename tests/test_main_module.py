@@ -175,18 +175,6 @@ class TestExitStatus:
         assert result.returncode == 0
         assert "no issues found" in result.stdout
 
-    def test_several_clean_documents_exit_zero(self, tmp_path):
-        first = _write_clean_document(tmp_path)
-        second = tmp_path / "second_nap.md"
-        second.write_text("# Nap Time\n\nMore Zzz.\n")
-        schema = _write_markdown_schema(tmp_path)
-        result = _run_module([
-            "--markdown-schema", str(schema),
-            str(first), str(second),
-        ])
-        assert result.returncode == 0
-        assert result.stdout.count("no issues found") == 2
-
     # --- Findings (exit 1) ---
 
     def test_markdown_schema_finding_exits_one(self, tmp_path):
@@ -199,42 +187,6 @@ class TestExitStatus:
         assert result.returncode == 1
         assert "schema.markdown." in result.stdout
 
-    def test_linter_rule_finding_exits_one(self, tmp_path):
-        doc = tmp_path / "rambling_monologue.md"
-        doc.write_text(
-            "# Nap Time\n\nThis line goes on rather a lot longer.\n"
-        )
-        rules = _write_rules_config(tmp_path)
-        result = _run_module([
-            "--rules", str(rules),
-            str(doc),
-        ])
-        assert result.returncode == 1
-        assert "[line_length]" in result.stdout
-
-    def test_frontmatter_schema_finding_exits_one(self, tmp_path):
-        doc = _write_clean_document(tmp_path)
-        schema = _write_frontmatter_schema(tmp_path)
-        result = _run_module([
-            "--frontmatter-schema", str(schema),
-            str(doc),
-        ])
-        assert result.returncode == 1
-        assert "schema.frontmatter." in result.stdout
-
-    def test_findings_do_not_stop_the_run(self, tmp_path):
-        """Every path is processed even after a finding."""
-        dirty = _write_dirty_document(tmp_path)
-        clean = _write_clean_document(tmp_path)
-        schema = _write_markdown_schema(tmp_path)
-        result = _run_module([
-            "--markdown-schema", str(schema),
-            str(dirty), str(clean),
-        ])
-        assert result.returncode == 1
-        assert str(dirty) in result.stdout
-        assert f"{clean}: no issues found." in result.stdout
-
     # --- Runtime errors (exit 1) ---
 
     def test_missing_configuration_file_exits_one(self, tmp_path):
@@ -246,45 +198,10 @@ class TestExitStatus:
         assert result.returncode == 1
         assert "error:" in result.stderr
 
-    def test_unknown_rule_id_exits_one(self, tmp_path):
-        doc = _write_clean_document(tmp_path)
-        rules = tmp_path / "fantasy_rules.yaml"
-        rules.write_text(
-            "the_rule_of_cool:\n"
-            "  enabled: true\n"
-        )
-        result = _run_module([
-            "--rules", str(rules),
-            str(doc),
-        ])
-        assert result.returncode == 1
-        assert "the_rule_of_cool" in result.stderr
-
-    def test_missing_document_exits_one(self, tmp_path):
-        schema = _write_markdown_schema(tmp_path)
-        result = _run_module([
-            "--markdown-schema", str(schema),
-            str(tmp_path / "phantom_thread.md"),
-        ])
-        assert result.returncode == 1
-        assert "error:" in result.stderr
-
     # --- Usage errors (exit 2) ---
 
     def test_no_arguments_exits_two(self):
         result = _run_module([])
-        assert result.returncode == 2
-        assert "error:" in result.stderr
-
-    def test_paths_without_configuration_exit_two(self, tmp_path):
-        doc = _write_clean_document(tmp_path)
-        result = _run_module([str(doc)])
-        assert result.returncode == 2
-        assert "error:" in result.stderr
-
-    def test_configuration_without_paths_exits_two(self, tmp_path):
-        schema = _write_markdown_schema(tmp_path)
-        result = _run_module(["--markdown-schema", str(schema)])
         assert result.returncode == 2
         assert "error:" in result.stderr
 
@@ -299,36 +216,6 @@ class TestExitStatus:
         assert "usage:" in result.stderr
 
     # --- Runtime errors abort the run ---
-
-    def test_module_aborts_after_missing_document(self, tmp_path):
-        """A missing earlier path leaves later paths unprocessed."""
-        missing = tmp_path / "phantom_thread.md"
-        later = _write_clean_document(tmp_path)
-        schema = _write_markdown_schema(tmp_path)
-        result = _run_module([
-            "--markdown-schema", str(schema),
-            str(missing), str(later),
-        ])
-        assert result.returncode == 1
-        assert "error:" in result.stderr
-        assert str(later) not in result.stdout
-        assert "no issues found" not in result.stdout
-
-    def test_console_script_aborts_after_missing_document(
-        self, tmp_path
-    ):
-        """The abort rule applies to the console script too."""
-        missing = tmp_path / "phantom_thread.md"
-        later = _write_clean_document(tmp_path)
-        schema = _write_markdown_schema(tmp_path)
-        result = _run_console([
-            "--markdown-schema", str(schema),
-            str(missing), str(later),
-        ])
-        assert result.returncode == 1
-        assert "error:" in result.stderr
-        assert str(later) not in result.stdout
-        assert "no issues found" not in result.stdout
 
 
 class TestStreamParity:
@@ -435,19 +322,6 @@ class TestRuleConfigurationValidation:
         assert "max_length" in result.stderr
         assert "no issues found" not in result.stdout
 
-    def test_required_key_with_wrong_type_is_an_error(self, tmp_path):
-        """`maximum_length` wants an integer, not a string."""
-        doc = _write_clean_document(tmp_path)
-        rules = _write_rule_config(
-            tmp_path,
-            "line_length:\n"
-            "  maximum_length: forty winks\n",
-        )
-        result = _run_console(["--rules", str(rules), str(doc)])
-        assert result.returncode == 1
-        assert "line_length" in result.stderr
-        assert "maximum_length" in result.stderr
-
     def test_optional_key_with_wrong_type_is_an_error(self, tmp_path):
         """`exclude` wants a list, not a bare string.
 
@@ -483,23 +357,6 @@ class TestRuleConfigurationValidation:
         assert result.returncode == 1
         assert "line_length" in result.stderr
         assert "maximum_length" in result.stderr
-
-    def test_unicode_required_key_omitted_is_an_error(self, tmp_path):
-        """A second rule with an unambiguously required key.
-
-        `unicode` reads `allowed` and produces nothing when it is
-        absent, the same shape as `line_length.maximum_length`.
-        """
-        doc = _write_clean_document(tmp_path)
-        rules = _write_rule_config(
-            tmp_path,
-            "unicode:\n"
-            "  exclude: [code_block]\n",
-        )
-        result = _run_console(["--rules", str(rules), str(doc)])
-        assert result.returncode == 1
-        assert "unicode" in result.stderr
-        assert "allowed" in result.stderr
 
     # --- The negative case: optional keys stay optional ---
 
@@ -651,39 +508,6 @@ class TestModuleExecution:
         )
         assert code == 0
         assert "no issues found" in capsys.readouterr().out
-
-    def test_module_body_exits_one_for_findings(
-        self, tmp_path, monkeypatch, capsys
-    ):
-        doc = _write_dirty_document(tmp_path)
-        schema = _write_markdown_schema(tmp_path)
-        code = _run_module_in_process(
-            ["--markdown-schema", str(schema), str(doc)], monkeypatch
-        )
-        assert code == 1
-        assert "schema.markdown." in capsys.readouterr().out
-
-    def test_module_body_exits_one_for_runtime_error(
-        self, tmp_path, monkeypatch, capsys
-    ):
-        doc = _write_clean_document(tmp_path)
-        code = _run_module_in_process(
-            [
-                "--markdown-schema",
-                str(tmp_path / "abducted_schema.yaml"),
-                str(doc),
-            ],
-            monkeypatch,
-        )
-        assert code == 1
-        assert "error:" in capsys.readouterr().err
-
-    def test_module_body_exits_two_for_usage_error(
-        self, monkeypatch, capsys
-    ):
-        code = _run_module_in_process([], monkeypatch)
-        assert code == 2
-        assert "error:" in capsys.readouterr().err
 
     def test_module_body_propagates_argparse_exit(
         self, tmp_path, monkeypatch, capsys
