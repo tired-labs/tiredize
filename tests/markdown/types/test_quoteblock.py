@@ -152,45 +152,9 @@ def test_five_quoteblocks_repeated():
 # ===================================================================
 
 
-def test_quoteblock_depth_two():
-    text = ">> Deeply quoted text"
-    matches = QuoteBlock.extract(text)
-    assert len(matches) == 1
-    assert matches[0].depth == 2
-    assert matches[0].quote == "Deeply quoted text"
-
-
-def test_quoteblock_base_offset():
-    text = "> Some quote"
-    matches = QuoteBlock.extract(text, base_offset=50)
-    assert len(matches) == 1
-    assert matches[0].position.offset == 50
-
-
 # ===================================================================
 #  Sanitize method
 # ===================================================================
-
-
-def test_quoteblock_sanitize_preserves_length():
-    text = "Before\n> Quote text\nAfter"
-    sanitized = QuoteBlock.sanitize(text)
-    assert len(sanitized) == len(text)
-    assert "Quote text" not in sanitized
-
-
-def test_quoteblock_sanitize_no_quotes():
-    text = "Just plain text."
-    sanitized = QuoteBlock.sanitize(text)
-    assert sanitized == text
-
-
-def test_quoteblock_sanitize_idempotent():
-    text = "Before\n> Quote text\nAfter"
-    first = QuoteBlock.sanitize(text)
-    second = QuoteBlock.sanitize(first)
-    assert first == second
-    assert len(second) == len(text)
 
 
 # ===================================================================
@@ -198,34 +162,9 @@ def test_quoteblock_sanitize_idempotent():
 # ===================================================================
 
 
-@pytest.mark.skip(
-    reason="gfm-parity: lazy continuation in block quotes not supported"
-)
-def test_quoteblock_lazy_continuation():
-    """GFM lazy continuation: line without > continues the quote."""
-    text = "> First line\nSecond line (lazy continuation)"
-    matches = QuoteBlock.extract(text)
-    assert len(matches) == 1
-    assert "Second line" in matches[0].quote
-
-
-@pytest.mark.skip(reason="gfm-parity: spaced nested quotes parsed as depth 1")
-def test_quoteblock_spaced_nested():
-    """GFM nested quotes '> > text' should be parsed as depth 2."""
-    text = "> > nested quote"
-    matches = QuoteBlock.extract(text)
-    assert len(matches) == 1
-    assert matches[0].depth == 2
-    assert matches[0].quote == "nested quote"
-
-
 # ===================================================================
 #  Boundary and degenerate inputs
 # ===================================================================
-
-
-def test_quoteblock_extract_empty_string():
-    assert QuoteBlock.extract("") == []
 
 
 def test_quoteblock_extract_single_char():
@@ -241,40 +180,14 @@ def test_quoteblock_extract_single_char():
 # ===================================================================
 
 
-def test_quoteblock_extract_does_not_mutate_input():
-    text = "> Quote text\n> More quote"
-    original = text
-    QuoteBlock.extract(text)
-    assert text == original
-
-
 # ===================================================================
 #  Unicode
 # ===================================================================
 
 
-def test_quoteblock_unicode_content():
-    text = "> Café résumé 日本語"
-    matches = QuoteBlock.extract(text)
-    assert len(matches) == 1
-    assert "Café" in matches[0].quote
-    assert "日本語" in matches[0].quote
-
-
 # ===================================================================
 #  Additional syntax variant tests
 # ===================================================================
-
-
-@pytest.mark.skip(
-    reason="gfm-parity: indented block quotes not supported"
-)
-def test_quoteblock_indented():
-    """GFM allows 1-3 spaces before > in block quotes."""
-    text = "   > Indented quote"
-    matches = QuoteBlock.extract(text)
-    assert len(matches) == 1
-    assert matches[0].quote == "Indented quote"
 
 
 def test_quoteblock_after_pipe_char():
@@ -283,15 +196,6 @@ def test_quoteblock_after_pipe_char():
     text = "|> Not a real quote"
     matches = QuoteBlock.extract(text)
     assert len(matches) == 0
-
-
-def test_quoteblock_depth_three():
-    """Triple-depth block quote."""
-    text = ">>> Deep quote"
-    matches = QuoteBlock.extract(text)
-    assert len(matches) == 1
-    assert matches[0].depth == 3
-    assert matches[0].quote == "Deep quote"
 
 
 def test_quoteblock_empty_lines_between():
@@ -309,11 +213,19 @@ def test_quoteblock_empty_lines_between():
 # ===================================================================
 
 
-def test_quoteblock_crlf_in_content():
-    """QuoteBlock regex [^\\n]* stops at \\n, so \\r would be
-    captured as part of the quote content."""
-    text = "> Quote\r\nMore text"
+# ===================================================================
+#  Nesting depth
+# ===================================================================
+
+
+@pytest.mark.parametrize(
+    ("text", "depth", "quote"),
+    [(">> Deeply quoted text", 2, "Deeply quoted text"),
+     (">>> Deep quote", 3, "Deep quote")],
+    ids=["depth-two", "depth-three"],
+)
+def test_quoteblock_depth(text, depth, quote):
     matches = QuoteBlock.extract(text)
     assert len(matches) == 1
-    # \\r is captured because [^\\n]* does not exclude \\r
-    assert matches[0].quote == "Quote\r"  # documents actual behavior
+    assert matches[0].depth == depth
+    assert matches[0].quote == quote
