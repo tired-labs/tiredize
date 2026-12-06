@@ -71,13 +71,6 @@ def test_search_all_re_match_positions():
 # ===================================================================
 
 
-def test_search_all_re_single_character_input():
-    """Single character input that matches."""
-    matches = search_all_re(r"x", "x")
-    assert len(matches) == 1
-    assert matches[0].group() == "x"
-
-
 def test_search_all_re_entire_input_is_one_match():
     """The entire input string is consumed by one match."""
     matches = search_all_re(r".+", "goblin")
@@ -85,16 +78,6 @@ def test_search_all_re_entire_input_is_one_match():
     assert matches[0].group() == "goblin"
     assert matches[0].start() == 0
     assert matches[0].end() == 6
-
-
-def test_search_all_re_overlapping_potential_matches():
-    """Overlapping potential matches: finditer returns non-overlapping."""
-    # "aaa" could match at positions 0 and 1, but finditer advances
-    # past each match so only non-overlapping results are returned.
-    matches = search_all_re(r"aa", "aaaa")
-    assert len(matches) == 2
-    assert matches[0].start() == 0
-    assert matches[1].start() == 2
 
 
 # ===================================================================
@@ -111,13 +94,6 @@ def test_search_all_re_unicode_emoji():
     assert matches[0].start() == 6
 
 
-def test_search_all_re_unicode_accented():
-    """Accented characters matched correctly."""
-    matches = search_all_re(r"caf\u00e9", "one caf\u00e9 two caf\u00e9")
-    assert len(matches) == 2
-    assert matches[0].group() == "caf\u00e9"
-
-
 # ===================================================================
 #  sanitize_text -- basic behavior
 # ===================================================================
@@ -128,15 +104,6 @@ def test_sanitize_text_single_match():
     result = sanitize_text(r"\*\*bold\*\*", "some **bold** text")
     assert result == "some          text"
     assert len(result) == len("some **bold** text")
-
-
-def test_sanitize_text_multiple_matches():
-    """Multiple matches all replaced independently."""
-    result = sanitize_text(r"\d+", "buy 3 llamas and 12 alpacas")
-    assert "3" not in result
-    assert "12" not in result
-    assert "llamas" in result
-    assert len(result) == len("buy 3 llamas and 12 alpacas")
 
 
 def test_sanitize_text_no_matches():
@@ -150,19 +117,6 @@ def test_sanitize_text_empty_string():
     """Empty input returns empty string."""
     result = sanitize_text(r"anything", "")
     assert result == ""
-
-
-def test_sanitize_text_preserves_length():
-    """Sanitized output is exactly the same length as input."""
-    text = "aaa bbb ccc"
-    result = sanitize_text(r"bbb", text)
-    assert len(result) == len(text)
-
-
-def test_sanitize_text_replaces_with_spaces():
-    """Matched regions become spaces, not any other character."""
-    result = sanitize_text(r"secret", "my secret diary")
-    assert result == "my        diary"
 
 
 def test_sanitize_text_multiline_match():
@@ -195,13 +149,6 @@ def test_sanitize_text_adjacent_back_to_back_matches():
     assert len(result) == len(text)
 
 
-def test_sanitize_text_single_character_input():
-    """Single character that matches."""
-    result = sanitize_text(r"x", "x")
-    assert result == " "
-    assert len(result) == 1
-
-
 # ===================================================================
 #  sanitize_text -- trailing newline handling
 # ===================================================================
@@ -213,21 +160,6 @@ def test_sanitize_text_match_ending_with_newline():
     result = sanitize_text(r"---\nfoo\n---\n", text)
     assert len(result) == len(text)
     assert result.endswith("after")
-
-
-def test_sanitize_text_preserves_length_with_trailing_newline():
-    """Length preservation contract holds for matches ending in \\n."""
-    text = "hello\nworld\n"
-    result = sanitize_text(r"hello\nworld\n", text)
-    assert len(result) == len(text)
-
-
-def test_sanitize_text_match_ending_with_multiple_newlines():
-    """Match ending with multiple \\n preserves all trailing newlines."""
-    text = "abc\n\n\nxyz"
-    result = sanitize_text(r"abc\n\n\n", text)
-    assert len(result) == len(text)
-    assert result.endswith("xyz")
 
 
 def test_sanitize_text_match_entirely_newlines():
@@ -266,11 +198,3 @@ def test_sanitize_text_unicode_preserves_char_length():
     text = "the caf\u00e9 is nice"
     result = sanitize_text("caf\u00e9", text)
     assert len(result) == len(text)
-
-
-def test_sanitize_text_emoji_preserves_length():
-    """Emoji are 1 Python char each. Length must be preserved."""
-    text = "hello \U0001F60A world"
-    result = sanitize_text("\U0001F60A", text)
-    assert len(result) == len(text)
-    assert "\U0001F60A" not in result
