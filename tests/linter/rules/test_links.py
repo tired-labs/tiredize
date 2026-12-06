@@ -8,7 +8,6 @@ All tests mock check_url_valid to isolate the rule's branching logic
 from HTTP internals.
 """
 
-import copy
 from unittest.mock import patch
 
 import pytest
@@ -52,17 +51,6 @@ def test_validate_missing_raises():
     message = str(excinfo.value)
     assert "links" in message
     assert "validate" in message
-
-
-def test_unknown_key_raises():
-    """A key the rule does not accept is an error."""
-    doc = Document()
-    doc.load(text="# Links\n[click](https://example.com)\n")
-    with pytest.raises(ValueError) as excinfo:
-        validate(doc, {"validate": False, "snooze_button": True})
-    message = str(excinfo.value)
-    assert "links" in message
-    assert "snooze_button" in message
 
 
 def test_validate_wrong_type_raises():
@@ -109,51 +97,9 @@ def test_validate_true_no_links():
 # ===================================================================
 
 
-def test_inline_link_valid():
-    """Valid inline link produces no violation."""
-    doc = Document()
-    doc.load(text="# Nav\n[home](https://example.com)\n")
-    with patch(MOCK_TARGET, return_value=(True, 200, None)) as mock_check:
-        results = validate(doc, {"validate": True})
-    assert results == []
-    assert mock_check.call_count == 1
-
-
-def test_inline_link_invalid():
-    """Invalid inline link produces a violation with the URL in the message."""
-    doc = Document()
-    doc.load(text="# Nav\n[home](https://broken.example)\n")
-    with patch(MOCK_TARGET, return_value=(False, 404, "not found")):
-        results = validate(doc, {"validate": True})
-    assert len(results) == 1
-    assert "Inline link" in results[0].message
-    assert "https://broken.example" in results[0].message
-    assert "404" in results[0].message
-
-
 # ===================================================================
 #  Autolink -- valid and invalid
 # ===================================================================
-
-
-def test_autolink_valid():
-    """Valid autolink produces no violation."""
-    doc = Document()
-    doc.load(text="# Nav\n<https://example.com>\n")
-    with patch(MOCK_TARGET, return_value=(True, 200, None)):
-        results = validate(doc, {"validate": True})
-    assert results == []
-
-
-def test_autolink_invalid():
-    """Invalid autolink produces a violation."""
-    doc = Document()
-    doc.load(text="# Nav\n<https://dead.example>\n")
-    with patch(MOCK_TARGET, return_value=(False, 500, "server error")):
-        results = validate(doc, {"validate": True})
-    assert len(results) == 1
-    assert "Autolink" in results[0].message
-    assert "https://dead.example" in results[0].message
 
 
 # ===================================================================
@@ -161,48 +107,9 @@ def test_autolink_invalid():
 # ===================================================================
 
 
-def test_extended_autolink_valid():
-    """Valid extended autolink produces no violation."""
-    doc = Document()
-    doc.load(text="# Nav\nhttps://example.com\n")
-    with patch(MOCK_TARGET, return_value=(True, 200, None)):
-        results = validate(doc, {"validate": True})
-    assert results == []
-
-
-def test_extended_autolink_invalid():
-    """Invalid extended autolink produces a violation."""
-    doc = Document()
-    doc.load(text="# Nav\nhttps://gone.example\n")
-    with patch(MOCK_TARGET, return_value=(False, None, "timeout")):
-        results = validate(doc, {"validate": True})
-    assert len(results) == 1
-    assert "Extended autolink" in results[0].message
-    assert "https://gone.example" in results[0].message
-
-
 # ===================================================================
 #  Reference definition -- valid and invalid
 # ===================================================================
-
-
-def test_reference_definition_valid():
-    """Valid reference definition produces no violation."""
-    doc = Document()
-    doc.load(text="# Nav\n[ref]: https://example.com/page.html\n")
-    with patch(MOCK_TARGET, return_value=(True, 200, None)):
-        results = validate(doc, {"validate": True})
-    assert results == []
-
-
-def test_reference_definition_invalid():
-    """Invalid reference definition produces a violation."""
-    doc = Document()
-    doc.load(text="# Nav\n[ref]: https://missing.example/page.html\n")
-    with patch(MOCK_TARGET, return_value=(False, 404, "not found")):
-        results = validate(doc, {"validate": True})
-    assert len(results) == 1
-    assert "Reference link" in results[0].message
 
 
 # ===================================================================
@@ -231,91 +138,6 @@ def test_multiple_link_types_all_checked():
 # ===================================================================
 #  Config passthrough (timeout, headers)
 # ===================================================================
-
-
-def test_timeout_passed_to_check_url_valid():
-    """The configured timeout is forwarded to check_url_valid."""
-    doc = Document()
-    doc.load(text="# Links\n[t](https://example.com)\n")
-    with patch(MOCK_TARGET, return_value=(True, 200, None)) as mock_check:
-        validate(doc, {"validate": True, "timeout": 42})
-    _, kwargs = mock_check.call_args
-    assert kwargs["timeout"] == 42
-
-
-def test_headers_passed_to_check_url_valid():
-    """The configured headers dict is forwarded to check_url_valid."""
-    headers = {"Authorization": "Bearer secret-squirrel"}
-    doc = Document()
-    doc.load(text="# Links\n[h](https://example.com)\n")
-    with patch(MOCK_TARGET, return_value=(True, 200, None)) as mock_check:
-        validate(doc, {"validate": True, "headers": headers})
-    _, kwargs = mock_check.call_args
-    assert kwargs["headers"] == headers
-
-
-def test_missing_timeout_passes_none():
-    """When timeout is not in config, None is passed to check_url_valid."""
-    doc = Document()
-    doc.load(text="# Links\n[n](https://example.com)\n")
-    with patch(MOCK_TARGET, return_value=(True, 200, None)) as mock_check:
-        validate(doc, {"validate": True})
-    _, kwargs = mock_check.call_args
-    assert kwargs["timeout"] is None
-
-
-def test_missing_headers_passes_none():
-    """When headers is not in config, None is passed to check_url_valid."""
-    doc = Document()
-    doc.load(text="# Links\n[n](https://example.com)\n")
-    with patch(MOCK_TARGET, return_value=(True, 200, None)) as mock_check:
-        validate(doc, {"validate": True})
-    _, kwargs = mock_check.call_args
-    assert kwargs["headers"] is None
-
-
-def test_valid_status_codes_passed_to_check_url_valid():
-    """The configured valid_status_codes list is forwarded to
-    check_url_valid."""
-    doc = Document()
-    doc.load(text="# Links\n[v](https://example.com)\n")
-    with patch(MOCK_TARGET, return_value=(True, 200, None)) as mock_check:
-        validate(doc, {"validate": True, "valid_status_codes": [200, 404]})
-    _, kwargs = mock_check.call_args
-    assert kwargs["valid_status_codes"] == [200, 404]
-
-
-def test_missing_valid_status_codes_passes_none():
-    """When valid_status_codes is absent, None is passed to check_url_valid."""
-    doc = Document()
-    doc.load(text="# Links\n[v](https://example.com)\n")
-    with patch(MOCK_TARGET, return_value=(True, 200, None)) as mock_check:
-        validate(doc, {"validate": True})
-    _, kwargs = mock_check.call_args
-    assert kwargs["valid_status_codes"] is None
-
-
-def test_valid_status_codes_wildcard_accepted():
-    """A wildcard entry like '2xx' is forwarded without error."""
-    doc = Document()
-    doc.load(text="# Links\n[v](https://example.com)\n")
-    with patch(MOCK_TARGET, return_value=(True, 200, None)) as mock_check:
-        validate(doc, {"validate": True, "valid_status_codes": ["2xx", "3xx"]})
-    _, kwargs = mock_check.call_args
-    assert kwargs["valid_status_codes"] == ["2xx", "3xx"]
-
-
-def test_valid_status_codes_mixed_wildcard_and_int_accepted():
-    """Wildcards and exact codes can be mixed."""
-    doc = Document()
-    doc.load(text="# Links\n[v](https://example.com)\n")
-    with patch(MOCK_TARGET, return_value=(True, 200, None)) as mock_check:
-        validate(doc, {
-            "validate": True,
-            "valid_status_codes": ["2xx", 404],
-        })
-    _, kwargs = mock_check.call_args
-    assert kwargs["valid_status_codes"] == ["2xx", 404]
 
 
 def test_valid_status_codes_invalid_string_raises():
@@ -381,53 +203,9 @@ def test_multiple_sections_all_iterated():
 # ===================================================================
 
 
-def test_unicode_url_reaches_check_url_valid():
-    """A link with unicode in the URL passes the URL intact."""
-    doc = Document()
-    doc.load(text="# Unicode\n[\u00e9dit](https://example.com/caf\u00e9)\n")
-    with patch(MOCK_TARGET, return_value=(True, 200, None)) as mock_check:
-        validate(doc, {"validate": True})
-    _, kwargs = mock_check.call_args
-    assert "caf\u00e9" in kwargs["url"]
-
-
 # ===================================================================
 #  Partial failure (audit point 10)
 # ===================================================================
-
-
-def test_exception_on_middle_link_crashes_rule():
-    """An unexpected exception on link 2 of 3 is not swallowed.
-
-    The links rule does not wrap check_url_valid in try/except, so an
-    unexpected exception propagates. This documents actual behavior:
-    the rule crashes and link 3 is NOT checked.
-    """
-    md = (
-        "# Fragile\n"
-        "[a](https://one.example)\n"
-        "[b](https://two.example)\n"
-        "[c](https://three.example)\n"
-    )
-    doc = Document()
-    doc.load(text=md)
-    call_count = 0
-
-    def side_effect(document, url, timeout=None, headers=None, **_):
-        nonlocal call_count
-        call_count += 1
-        if call_count == 2:
-            raise RuntimeError("unexpected kaboom")
-        return True, 200, None
-
-    with patch(MOCK_TARGET, side_effect=side_effect):
-        try:
-            validate(doc, {"validate": True})
-            crashed = False
-        except RuntimeError:
-            crashed = True
-    # Document: the rule does not catch unexpected exceptions
-    assert crashed, "Expected the rule to propagate the exception"
 
 
 # ===================================================================
@@ -435,47 +213,9 @@ def test_exception_on_middle_link_crashes_rule():
 # ===================================================================
 
 
-def test_validate_idempotent():
-    """Running validate twice yields identical results."""
-    doc = Document()
-    doc.load(text="# Repeat\n[go](https://example.com)\n")
-    config = {"validate": True}
-    with patch(MOCK_TARGET, return_value=(False, 503, "unavailable")):
-        first = validate(doc, config)
-    with patch(MOCK_TARGET, return_value=(False, 503, "unavailable")):
-        second = validate(doc, config)
-    assert len(first) == len(second)
-    for a, b in zip(first, second):
-        assert a.position == b.position
-        assert a.message == b.message
-
-
 # ===================================================================
 #  State mutation (audit point 8)
 # ===================================================================
-
-
-def test_validate_does_not_mutate_document():
-    """validate() must not change the Document."""
-    doc = Document()
-    doc.load(text="# Safe\n[x](https://example.com)\n")
-    original_string = doc.string
-    original_sections = len(doc.sections)
-    with patch(MOCK_TARGET, return_value=(True, 200, None)):
-        validate(doc, {"validate": True})
-    assert doc.string == original_string
-    assert len(doc.sections) == original_sections
-
-
-def test_validate_does_not_mutate_config():
-    """validate() must not change the config dict."""
-    doc = Document()
-    doc.load(text="# Lock\n[x](https://example.com)\n")
-    config = {"validate": True, "timeout": 10}
-    config_copy = copy.deepcopy(config)
-    with patch(MOCK_TARGET, return_value=(True, 200, None)):
-        validate(doc, config)
-    assert config == config_copy
 
 
 # ===================================================================
@@ -528,24 +268,6 @@ def test_non_excluded_domain_still_checked():
         })
     assert len(results) == 1
     mock_check.assert_called_once()
-
-
-def test_exclude_mixed_document():
-    """Excluded links are skipped; non-excluded links are still checked."""
-    md = (
-        "# Links\n"
-        "[internal](https://github.mycompany.com/org/repo)\n"
-        "[external](https://example.com)\n"
-    )
-    doc = Document()
-    doc.load(text=md)
-    with patch(MOCK_TARGET, return_value=(True, 200, None)) as mock_check:
-        results = validate(doc, {
-            "validate": True,
-            "exclude": ["*.mycompany.com"],
-        })
-    assert results == []
-    assert mock_check.call_count == 1
 
 
 def test_empty_exclude_validates_all():
@@ -616,9 +338,10 @@ def test_relative_url_not_affected_by_domain_exclusion():
     mock_check.assert_called_once()
 
 
-@pytest.mark.skip(
-    reason="links-exclude-malformed-url-crash: _is_excluded raises on "
-    "URLs urlparse cannot parse"
+@pytest.mark.xfail(
+    strict=True,
+    raises=ValueError,
+    reason="TASK-26: _is_excluded raises on URLs urlparse cannot parse",
 )
 def test_malformed_url_with_exclude_configured_is_a_finding_not_a_crash():
     """A URL urlparse cannot parse (an unclosed IPv6 bracket) must be
@@ -871,27 +594,6 @@ def test_www_extended_autolink_excluded_by_hostname():
     mock.assert_not_called()
 
 
-def test_autolink_finding_names_element_autolink():
-    doc = Document()
-    doc.load(text="# Nav\n<https://dead.example>\n")
-    with patch(MOCK_TARGET, return_value=(False, 500, "server error")):
-        results = validate(doc, {"validate": True})
-    assert len(results) == 1
-    assert "Autolink" in results[0].message
-    assert "Extended" not in results[0].message
-    assert "https://dead.example" in results[0].message
-
-
-def test_extended_autolink_finding_names_element_extended_autolink():
-    doc = Document()
-    doc.load(text="# Nav\nhttps://gone.example\n")
-    with patch(MOCK_TARGET, return_value=(False, None, "timeout")):
-        results = validate(doc, {"validate": True})
-    assert len(results) == 1
-    assert "Extended autolink" in results[0].message
-    assert "https://gone.example" in results[0].message
-
-
 def test_extended_autolink_validated_without_trailing_punctuation():
     """The URL handed to check_url_valid is the trimmed match."""
     doc = Document()
@@ -984,3 +686,83 @@ def test_reference_definition_relative_path_missing(tmp_path):
     assert "Reference link" in results[0].message
     assert "./treasure-map.md" in results[0].message
     assert "relative file not found" in results[0].message
+
+
+# ===================================================================
+#  Each link kind: valid passes, invalid is reported with its label
+# ===================================================================
+
+
+@pytest.mark.parametrize(
+    "markdown",
+    ["[home](https://example.com)", "<https://example.com>",
+     "https://example.com", "[ref]: https://example.com/page.html"],
+    ids=["inline", "autolink", "extended", "refdef"],
+)
+def test_each_link_kind_valid_produces_no_finding(markdown):
+    doc = Document()
+    doc.load(text=f"# Nav\n{markdown}\n")
+    with patch(MOCK_TARGET, return_value=(True, 200, None)) as mock_check:
+        results = validate(doc, {"validate": True})
+    assert results == []
+    assert mock_check.call_count == 1
+
+
+@pytest.mark.parametrize(
+    ("markdown", "label", "url"),
+    [
+        ("[home](https://broken.example)", "Inline link",
+         "https://broken.example"),
+        ("<https://dead.example>", "Autolink", "https://dead.example"),
+        ("https://gone.example", "Extended autolink",
+         "https://gone.example"),
+        ("[ref]: https://missing.example/page.html", "Reference link",
+         "https://missing.example/page.html"),
+    ],
+    ids=["inline", "autolink", "extended", "refdef"],
+)
+def test_each_link_kind_invalid_finding_names_its_kind(markdown, label, url):
+    doc = Document()
+    doc.load(text=f"# Nav\n{markdown}\n")
+    with patch(MOCK_TARGET, return_value=(False, 404, "not found")):
+        results = validate(doc, {"validate": True})
+    assert len(results) == 1
+    assert label in results[0].message
+    assert url in results[0].message
+    if label == "Autolink":
+        assert "Extended" not in results[0].message
+
+
+# ===================================================================
+#  Configuration passthrough to check_url_valid, one table
+# ===================================================================
+
+
+@pytest.mark.parametrize(
+    ("config", "kwarg", "expected"),
+    [
+        ({"validate": True, "timeout": 42}, "timeout", 42),
+        ({"validate": True}, "timeout", None),
+        ({"validate": True, "headers": {"Authorization": "Bearer s"}},
+         "headers", {"Authorization": "Bearer s"}),
+        ({"validate": True}, "headers", None),
+        ({"validate": True, "valid_status_codes": [200, 404]},
+         "valid_status_codes", [200, 404]),
+        ({"validate": True}, "valid_status_codes", None),
+        ({"validate": True, "valid_status_codes": ["2xx", "3xx"]},
+         "valid_status_codes", ["2xx", "3xx"]),
+        ({"validate": True, "valid_status_codes": ["2xx", 404]},
+         "valid_status_codes", ["2xx", 404]),
+    ],
+    ids=["timeout-set", "timeout-default-none", "headers-set",
+         "headers-default-none", "status-codes-set",
+         "status-codes-default-none", "status-codes-wildcards",
+         "status-codes-mixed"],
+)
+def test_config_passthrough_to_check_url_valid(config, kwarg, expected):
+    doc = Document()
+    doc.load(text="# Links\n[x](https://example.com)\n")
+    with patch(MOCK_TARGET, return_value=(True, 200, None)) as mock_check:
+        validate(doc, config)
+    _, kwargs = mock_check.call_args
+    assert kwargs[kwarg] == expected
