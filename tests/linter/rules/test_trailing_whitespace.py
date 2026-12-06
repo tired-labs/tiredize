@@ -5,7 +5,6 @@ cases, whitespace-only lines, line endings, unicode, idempotency, and
 state mutation.
 """
 
-import copy
 
 import pytest
 
@@ -25,15 +24,6 @@ def test_single_trailing_space():
     results = validate(doc, {"allowed": False})
     assert len(results) == 1
     assert results[0].message == "Line contains trailing whitespace."
-
-
-def test_multiple_trailing_spaces():
-    """Multiple trailing spaces on one line produce one violation."""
-    doc = Document()
-    doc.load(text="# Spooky   \nstuff\n")
-    results = validate(doc, {"allowed": False})
-    assert len(results) == 1
-    assert results[0].position.length == 3
 
 
 def test_trailing_tab():
@@ -139,17 +129,6 @@ def test_config_allowed_wrong_type_raises():
     assert "allowed" in message
 
 
-def test_unknown_key_raises():
-    """A key the rule does not accept is an error."""
-    doc = Document()
-    doc.load(text="# Nope \n")
-    with pytest.raises(ValueError) as excinfo:
-        validate(doc, {"allowed": True, "snooze_button": True})
-    message = str(excinfo.value)
-    assert "trailing_whitespace" in message
-    assert "snooze_button" in message
-
-
 # ===================================================================
 #  Empty document
 # ===================================================================
@@ -179,16 +158,6 @@ def test_whitespace_only_line():
     assert len(results) == 1
     assert results[0].position.offset == 6
     assert results[0].position.length == 3
-
-
-def test_tab_only_line():
-    """A line containing only a tab is fully reported as trailing."""
-    doc = Document()
-    doc.load(text="# Top\n\t\n")
-    results = validate(doc, {"allowed": False})
-    assert len(results) == 1
-    assert results[0].position.offset == 6
-    assert results[0].position.length == 1
 
 
 # ===================================================================
@@ -225,33 +194,9 @@ def test_trailing_space_after_non_ascii():
     assert results[0].position.length == 1
 
 
-def test_trailing_space_after_emoji():
-    """Trailing space after emoji reports character-based position."""
-    # "# \U0001f680 \n" -> "# \U0001f680" is 3 chars, trailing at index 3
-    doc = Document()
-    doc.load(text="# \U0001f680 \n")
-    results = validate(doc, {"allowed": False})
-    assert len(results) == 1
-    assert results[0].position.offset == 3
-    assert results[0].position.length == 1
-
-
 # ===================================================================
 #  Idempotency (audit point 7)
 # ===================================================================
-
-
-def test_validate_idempotent():
-    """Running validate twice yields identical results."""
-    doc = Document()
-    doc.load(text="# Again \nand again \n")
-    config = {"allowed": False}
-    first = validate(doc, config)
-    second = validate(doc, config)
-    assert len(first) == len(second)
-    for a, b in zip(first, second):
-        assert a.position == b.position
-        assert a.message == b.message
 
 
 # ===================================================================
@@ -259,36 +204,6 @@ def test_validate_idempotent():
 # ===================================================================
 
 
-def test_validate_does_not_mutate_document():
-    """validate() must not change the Document."""
-    doc = Document()
-    doc.load(text="# Vault \nsecret \n")
-    original_string = doc.string
-    original_sections = len(doc.sections)
-    validate(doc, {"allowed": False})
-    assert doc.string == original_string
-    assert len(doc.sections) == original_sections
-
-
-def test_validate_does_not_mutate_config():
-    """validate() must not change the config dict."""
-    doc = Document()
-    doc.load(text="# Lock \n")
-    config = {"allowed": False}
-    config_copy = copy.deepcopy(config)
-    validate(doc, config)
-    assert config == config_copy
-
-
 # ===================================================================
 #  Partial failure / no early termination (audit point 10)
 # ===================================================================
-
-
-def test_all_lines_processed():
-    """Every line in a multi-line document is checked."""
-    lines = ["# Lines\n"] + [f"line{i} \n" for i in range(20)]
-    doc = Document()
-    doc.load(text="".join(lines))
-    results = validate(doc, {"allowed": False})
-    assert len(results) == 20

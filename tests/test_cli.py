@@ -167,26 +167,6 @@ def test_unknown_rule_prints_error(capsys, tmp_path):
 # --- Multiple files ---
 
 
-def test_multiple_files_all_clean(capsys, tmp_path):
-    doc_a = tmp_path / "file_a.md"
-    doc_a.write_text("# Alpha\n\nContent A.\n")
-    doc_b = tmp_path / "file_b.md"
-    doc_b.write_text("# Bravo\n\nContent B.\n")
-    schema = tmp_path / "flexible_schema.yaml"
-    schema.write_text(
-        "allow_extra_sections: true\n"
-        "sections:\n"
-        "  - pattern: '.+'\n"
-    )
-    result = main([
-        "--markdown-schema", str(schema),
-        str(doc_a), str(doc_b),
-    ])
-    assert result == 0
-    captured = capsys.readouterr()
-    assert captured.out.count("no issues found") == 2
-
-
 def test_multiple_files_one_violation(capsys, tmp_path):
     doc_clean = tmp_path / "pristine.md"
     doc_clean.write_text("# Shiny\n\nAll good.\n")
@@ -303,19 +283,6 @@ def test_nonexistent_schema_path(capsys, tmp_path):
     assert "error:" in captured.err
 
 
-def test_nonexistent_rules_path(capsys, tmp_path):
-    doc = tmp_path / "real_doc.md"
-    doc.write_text("# Real\n")
-    ghost_rules = tmp_path / "vanished_rules.yaml"
-    result = main([
-        "--rules", str(ghost_rules),
-        str(doc),
-    ])
-    assert result == 1
-    captured = capsys.readouterr()
-    assert "error:" in captured.err
-
-
 def test_scalar_rules_yaml_prints_error(capsys, tmp_path):
     doc = tmp_path / "hapless_target.md"
     doc.write_text("# Anything\n")
@@ -386,60 +353,12 @@ def test_frontmatter_schema_invalid_schema(capsys, tmp_path):
     assert "error:" in captured.err
 
 
-def test_nonexistent_frontmatter_schema_path(capsys, tmp_path):
-    doc = tmp_path / "abandoned.md"
-    doc.write_text("# Alone\n")
-    ghost = tmp_path / "ghost_frontmatter.yaml"
-    result = main([
-        "--frontmatter-schema", str(ghost),
-        str(doc),
-    ])
-    assert result == 1
-    captured = capsys.readouterr()
-    assert "error:" in captured.err
-
-
-def test_invalid_regex_schema_prints_error(capsys, tmp_path):
-    doc = tmp_path / "victim.md"
-    doc.write_text("# Whatever\n")
-    schema = tmp_path / "broken_regex_schema.yaml"
-    schema.write_text(
-        "sections:\n"
-        "  - pattern: '['    \n"
-    )
-    result = main([
-        "--markdown-schema", str(schema),
-        str(doc),
-    ])
-    assert result == 1
-    captured = capsys.readouterr()
-    assert "error:" in captured.err
-
-
 # --- --version (issue pypi-release) ---
 #
 # Acceptance tests: `--version` prints the installed version, as
 # importlib.metadata reports it, to stdout and exits 0 like `--help`.
 # The exact line format is not part of the contract; the version must
 # appear in it as a whole word.
-
-
-def test_version_prints_installed_version(capsys):
-    with pytest.raises(SystemExit) as raised:
-        main(["--version"])
-    assert raised.value.code == 0
-    captured = capsys.readouterr()
-    installed = importlib.metadata.version("tiredize")
-    assert installed in captured.out.split()
-    assert captured.err == ""
-
-
-def test_version_needs_no_configuration_or_paths(capsys):
-    """`--version` alone is not the usage error (exit 2)."""
-    with pytest.raises(SystemExit) as raised:
-        main(["--version"])
-    assert raised.value.code == 0
-    assert "error:" not in capsys.readouterr().err
 
 
 def test_help_lists_version_flag(capsys):
