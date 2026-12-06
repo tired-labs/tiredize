@@ -62,4 +62,6 @@ until you run `pip install -e .` again. The reasons are on
 ## Related
 
 - [About tiredize](../explanation/about-tiredize.md)
+- [Write a markdown schema](write-a-markdown-schema.md)
+- [Configure the lint rules](configure-lint-rules.md)
 - [Write a custom lint rule](write-a-custom-rule.md)
