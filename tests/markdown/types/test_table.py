@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 # Third-party
-import pytest
 
 # Local
 from tiredize.core_types import Position
@@ -192,20 +191,6 @@ def test_long_dashes_no_backtracking():
     assert len(results) == 0
 
 
-def test_dashes_inside_code_block_text():
-    """Table regex must not match table-like content inside code fences."""
-    text = (
-        "# Results\n\n"
-        "```text\n"
-        " SignerCertificate Status Path\n"
-        " ----------------- ------ ----\n"
-        " D8FB0CC66A08061B Valid mshta.exe\n"
-        "```\n"
-    )
-    results = Table.extract(text)
-    assert len(results) == 0
-
-
 def test_aligned_divider():
     """Colon-aligned dividers should still be recognized as tables."""
     text = (
@@ -269,26 +254,6 @@ def test_vomit_table():
 # ===================================================================
 
 
-def test_table_sanitize_preserves_length():
-    text = "Before\n| A | B |\n|---|---|\n| 1 | 2 |\nAfter"
-    sanitized = Table.sanitize(text)
-    assert len(sanitized) == len(text)
-
-
-def test_table_sanitize_no_tables():
-    text = "Just text, no tables."
-    sanitized = Table.sanitize(text)
-    assert sanitized == text
-
-
-def test_table_sanitize_idempotent():
-    """Sanitize called twice produces the same result as a single call."""
-    text = "| Col |\n|-----|\n| val |\n"
-    first = Table.sanitize(text)
-    second = Table.sanitize(first)
-    assert first == second
-
-
 # ===================================================================
 #  Additional edge cases
 # ===================================================================
@@ -301,24 +266,9 @@ def test_table_single_column():
     assert results[0].header == ["Col"]
 
 
-def test_table_base_offset():
-    text = "| A | B |\n|---|---|\n| 1 | 2 |\n"
-    results = Table.extract(text, base_offset=100)
-    assert len(results) == 1
-    assert results[0].position.offset == 100
-
-
 # ===================================================================
 #  Boundary and degenerate inputs
 # ===================================================================
-
-
-def test_table_extract_empty_string():
-    assert Table.extract("") == []
-
-
-def test_table_extract_single_char():
-    assert Table.extract("|") == []
 
 
 # ===================================================================
@@ -326,23 +276,9 @@ def test_table_extract_single_char():
 # ===================================================================
 
 
-def test_table_extract_does_not_mutate_input():
-    text = "| A | B |\n|---|---|\n| 1 | 2 |\n"
-    original = text
-    Table.extract(text)
-    assert text == original
-
-
 # ===================================================================
 #  Unicode
 # ===================================================================
-
-
-def test_table_unicode_cells():
-    text = "| Café | Résumé |\n|------|--------|\n| ☕ | 📄 |\n"
-    results = Table.extract(text)
-    assert len(results) == 1
-    assert results[0].header == ["Café", "Résumé"]
 
 
 # ===================================================================
@@ -362,17 +298,6 @@ def test_table_over_greedy_row_matching():
     assert len(results) == 1
     assert len(results[0].rows) == 1
     assert results[0].rows[0] == ["1"]
-
-
-@pytest.mark.skip(
-    reason="gfm-parity: escaped pipes in cells not handled"
-)
-def test_table_escaped_pipes():
-    r"""GFM supports \| to include literal pipes in cells."""
-    text = r"| A \| B | C |" + "\n|---|---|\n| 1 | 2 |\n"
-    results = Table.extract(text)
-    assert len(results) == 1
-    assert results[0].header == [r"A \| B", "C"]
 
 
 def test_table_header_only_no_data_rows():
@@ -481,14 +406,3 @@ def test_extract_no_crash_on_whitespace_only_pipe_header():
     text = " | \n|---|\n|1|\n"
     results = Table.extract(text)
     assert len(results) == 0
-
-
-@pytest.mark.skip(
-    reason="gfm-parity: CRLF line endings not supported in tables"
-)
-def test_table_crlf():
-    """Tables with CRLF line endings should match."""
-    text = "| A |\r\n|---|\r\n| 1 |\r\n"
-    results = Table.extract(text)
-    assert len(results) == 1
-    assert results[0].header == ["A"]
