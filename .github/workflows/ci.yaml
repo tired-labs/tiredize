@@ -10,6 +10,10 @@ jobs:
   test:
     name: Run tests and collect coverage
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        # The declared floor in pyproject.toml, and the current release.
+        python-version: ['3.11', '3.15']
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -19,7 +23,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
-          python-version: '3.11'
+          python-version: ${{ matrix.python-version }}
 
       - name: Install dependencies
         run: pip install pytest pytest-cov flake8 coveralls
@@ -36,6 +40,8 @@ jobs:
           pytest --cov=tiredize --cov-report=xml
 
       - name: Coveralls
+        # Upload coverage once; the floor leg is the canonical run.
+        if: matrix.python-version == '3.11'
         uses: coverallsapp/github-action@8d6379e14d29928660c4ba802d8e85393440b329  # v2.3.8
         with:
           fail-on-error: false

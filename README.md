@@ -13,7 +13,7 @@ the same in a terminal, a pre-commit hook, or CI.
 
 ## How to install
 
-tiredize needs Python 3.10 or later. Open a terminal and run the
+tiredize needs Python 3.11 or later. Open a terminal and run the
 following:
 
 ```

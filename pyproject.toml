@@ -13,7 +13,7 @@ dynamic = ["version"]
 license = { file = "LICENSE" }
 name = "tiredize"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
   "PyYAML>=6.0",
   "requests>=2.32.5",

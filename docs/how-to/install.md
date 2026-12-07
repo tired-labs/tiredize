@@ -2,7 +2,7 @@
 
 This guide covers installing a release from PyPI, pinning a version,
 and installing from source for development. tiredize requires Python
-3.10 or later.
+3.11 or later.
 
 ## Install the latest release
 
